@@ -12,7 +12,7 @@ if [[ $TERM_PROGRAM == (zed|ghostty|Apple_Terminal) && -z $TMUX && -z $NO_TMUX ]
     && [[ -o interactive && -t 0 && -t 1 ]] && (( $+commands[tmux] )); then
   () {
     local root=${$(git rev-parse --show-toplevel 2>/dev/null):-$PWD}
-    local base=${${root:t}//[.:]/_} name line attached claimed fd n=1
+    local base=${${root:t}//[.:]/_} name line attached claimed sname spath fd n=1
     local lock=${TMPDIR:-/tmp}/zsh-tmux-pick.lock
     # Zed starts the Terminal Thread and the terminal panel at the same time.
     # Without a lock, both shells see the same free session and attach to it.
@@ -20,10 +20,12 @@ if [[ $TERM_PROGRAM == (zed|ghostty|Apple_Terminal) && -z $TMUX && -z $NO_TMUX ]
     # other shells for a few seconds, until its client attaches.
     zmodload zsh/system zsh/datetime
     : >> $lock && zsystem flock -t 5 -f fd $lock || return
-    for line in ${(f)"$(tmux list-sessions -F '#{session_attached} #{?@claimed,#{@claimed},0} #{session_name}' 2>/dev/null)"}; do
-      attached=${line%% *}; line=${line#* }; claimed=${line%% *}; line=${line#* }
-      [[ $attached == 0 ]] && (( EPOCHSECONDS - claimed > 5 )) && [[ $line == ($base|$base-<->) ]] \
-        && { name=$line; break }
+    # Match on the session's start directory, not its name: git worktrees of
+    # one repo share a basename, so names alone pick another worktree's session.
+    for line in ${(f)"$(tmux list-sessions -F "#{session_attached}"$'\t'"#{?@claimed,#{@claimed},0}"$'\t'"#{session_name}"$'\t'"#{session_path}" 2>/dev/null)"}; do
+      IFS=$'\t' read -r attached claimed sname spath <<< $line
+      [[ $attached == 0 ]] && (( EPOCHSECONDS - claimed > 5 )) && [[ $spath == ($root|$root/*) ]] \
+        && { name=$sname; break }
     done
     if [[ -z $name ]]; then
       name=$base
