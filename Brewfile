@@ -1,9 +1,10 @@
 # Taps
 tap "amiaopensource/amiaos"          # provides amia for ffmpeg
-tap "anomalyco/tap"                  # provides opencode tap
+tap "anomalyco/tap"                  # provides hex
 tap "homebrew-ffmpeg/ffmpeg"         # provides ffmpeg tap
 tap "lescanauxdiscrets/tap"          # provides zvbi for ffmpeg
-tap "replicate/tap"                  # provides cog
+tap "stripe/stripe-cli"              # provides stripe
+tap "superhighfives/tools"           # provides pack
 
 # --- Core CLI Tools ---
 brew "atuin"                         # shell history with sqlite backend (replaces ctrl+r)
@@ -29,11 +30,12 @@ brew "zoxide"                        # smart cd replacement (z/zi)
 brew "biome"                         # JavaScript/TypeScript formatter and linter
 brew "cloudflared"                   # Cloudflare Tunnel daemon
 brew "flyctl"                        # fly.io CLI for deploying apps
-brew "gcc"                           # GNU compiler collection
-brew "jq"                            # JSON processor (used by scripts/sync-pi-config.sh)
+brew "actionlint"                    # GitHub Actions workflow linter
+brew "jq"                            # JSON processor
 brew "openssl@3"                     # TLS/SSL toolkit
-brew "anomalyco/tap/opencode"         # AI coding assistant (tap version, stays current)
-brew "pi-coding-agent"               # pi.dev AI agent toolkit
+brew "shellcheck"                    # shell script linter
+brew "stripe/stripe-cli/stripe"      # Stripe CLI
+brew "superhighfives/tools/pack"     # pack CLI
 
 # --- Media ---
 brew "homebrew-ffmpeg/ffmpeg/ffmpeg" # full ffmpeg (tap version, skip chromaprint to avoid circular dep)
@@ -49,24 +51,21 @@ if OS.mac?
   brew "mas"                           # Mac App Store CLI
   brew "mint"                          # Swift package manager
   brew "python@3.13"                    # Python for gcloud-cli (CLOUDSDK_PYTHON in .zshenv)
-  cask "replicate/tap/cog"             # containers for machine learning (Replicate)
+  brew "swiftlint"                     # Swift linter
+  brew "xcodegen"                      # generate Xcode projects from YAML
 
   # --- Casks (macOS Applications) ---
   cask "1password"                     # password manager
   cask "caffeine"                      # prevent mac from sleeping
-  cask "discord"                       # chat and communities
   cask "figma"                         # design tool
   cask "gcloud-cli"                    # Google Cloud SDK CLI
   cask "ghostty"                       # terminal emulator
-  cask "github"                        # GitHub Desktop
   cask "google-chrome"                 # web browser
   cask "anomalyco/tap/hex"              # local voice dictation
   cask "keycastr"                      # keystroke visualizer
   cask "meetingbar"                    # show upcoming meetings in the menu bar
   cask "obsidian"                      # markdown knowledge base
-  cask "opencode-desktop"              # AI coding assistant
   cask "openlogi"                      # local-first alternative to Logitech Options+
-  cask "postman"                       # API testing
   cask "raycast"                       # launcher and productivity
   cask "zed"                           # fast editor with native AI agent panel
   cask "pika"                          # the little color picker I made

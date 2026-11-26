@@ -28,8 +28,11 @@ SKIP_PERSONAL=false
 # These are installed interactively via mas, not brew bundle,
 # so a failed install doesn't break the whole setup.
 MAS_APPS=(
-  "Icon Slate|439697913"
+  "Day One|1055511498"
+  "Developer|640199958"
+  "iA Writer|775737590"
   "Scrobbles for Last.fm|1344679160"
+  "TestFlight|899247664"
   "Xcode|497799835"
 )
 
@@ -285,11 +288,12 @@ export HOMEBREW_CASK_OPTS="--force"
 # Brewfiles depend on; otherwise `brew bundle` errors out with "Refusing to
 # load formula ... from untrusted tap".
 TRUSTED_TAPS=(
-  anomalyco/tap            # opencode
+  anomalyco/tap            # hex (and opencode via ~/Brewfile.local)
   homebrew-ffmpeg/ffmpeg   # full ffmpeg with codecs
   amiaopensource/amiaos    # ffmpeg dep (amia)
   lescanauxdiscrets/tap    # ffmpeg dep (zvbi)
-  replicate/tap            # cog
+  stripe/stripe-cli        # stripe
+  superhighfives/tools     # pack
 )
 for tap in "${TRUSTED_TAPS[@]}"; do
   brew trust "${tap}" 2>/dev/null || true
@@ -815,16 +819,6 @@ if [[ -d "${HOME}/.agents/skills" ]]; then
     ln -sfn "${target}" "${link}"
     print_success "Linked /${name} -> SKILL.md"
   done
-
-  # Pi looks for skills at ~/.pi/agent/skills. Point that at the shared
-  # ~/.agents/skills dir so every agent (Claude Code, opencode, pi) picks up
-  # the same set. Only wire this up if pi has been initialised on the machine.
-  if [[ -d "${HOME}/.pi/agent" ]]; then
-    print_step "Linking agent skills into pi"
-    [[ -L "${HOME}/.pi/agent/skills" ]] || rm -rf "${HOME}/.pi/agent/skills"
-    ln -sfn "../../.agents/skills" "${HOME}/.pi/agent/skills"
-    print_success "Linked ~/.pi/agent/skills -> ~/.agents/skills"
-  fi
 fi
 
 # --- Claude Code MCP servers ---
@@ -850,70 +844,6 @@ else
       print_error "Failed to register MCP '${mcp_name}' — skipping"
     fi
   done
-fi
-
-# --- Pi coding-agent config ---
-# Renders ~/.pi/agent/{settings,mcp}.json by deep-merging tracked base files
-# with any per-machine ~/.pi/agent/{settings,mcp}.local.json overlay. Idempotent.
-pi_sync_script="${DOTFILES_DIR}/scripts/sync-pi-config.sh"
-if [[ -x "${pi_sync_script}" ]] && command -v pi &>/dev/null; then
-  print_step "Syncing pi config"
-  "${pi_sync_script}"
-  print_success "Pi config rendered"
-fi
-
-# --- Pi extensions and workspace ---
-# Source of truth is dotfiles/pi/. Symlink the workspace root files, cloak
-# config, themes, and each extension entry into ~/.pi/. Symlinks are used
-# per-file so that anything unmanaged already living in ~/.pi/agent/extensions/
-# (e.g. root-owned installer artifacts) is left alone.
-if [[ -d "${HOME}/.pi/agent" ]]; then
-  print_step "Linking pi workspace and extensions"
-  pi_src="${DOTFILES_DIR}/pi"
-
-  # Workspace root files
-  for f in package.json tsconfig.json AGENTS.md; do
-    [[ -f "${pi_src}/${f}" ]] || continue
-    ln -sfn "${pi_src}/${f}" "${HOME}/.pi/${f}"
-  done
-
-  # Cloak config
-  if [[ -f "${pi_src}/agent/cloak.json" ]]; then
-    ln -sfn "${pi_src}/agent/cloak.json" "${HOME}/.pi/agent/cloak.json"
-  fi
-
-  # Keybindings
-  if [[ -f "${pi_src}/agent/keybindings.json" ]]; then
-    ln -sfn "${pi_src}/agent/keybindings.json" "${HOME}/.pi/agent/keybindings.json"
-  fi
-
-  # Themes directory (whole dir; safe to symlink since it's a new namespace)
-  if [[ -d "${pi_src}/agent/themes" ]]; then
-    [[ -L "${HOME}/.pi/agent/themes" ]] || rm -rf "${HOME}/.pi/agent/themes"
-    ln -sfn "${pi_src}/agent/themes" "${HOME}/.pi/agent/themes"
-  fi
-
-  # Extensions - per-entry symlinks so we don't clobber existing files
-  mkdir -p "${HOME}/.pi/agent/extensions"
-  for entry in "${pi_src}"/agent/extensions/*; do
-    [[ -e "${entry}" ]] || continue
-    name="$(basename "${entry}")"
-    ln -sfn "${entry}" "${HOME}/.pi/agent/extensions/${name}"
-  done
-
-  print_success "Linked pi workspace files into ~/.pi/"
-
-  # Install workspace dependencies into dotfiles/pi/. Pi loads extensions from
-  # ~/.pi/agent/extensions/*, which are symlinks into dotfiles/pi/. Node's
-  # realpath-based module resolution walks up from the linked source, so the
-  # node_modules must live next to the source (dotfiles/pi/), not next to the
-  # symlinks (~/.pi/).
-  if command -v npm &>/dev/null; then
-    print_step "Installing pi workspace dependencies"
-    (cd "${pi_src}" && npm install --silent) \
-      && print_success "Pi workspace dependencies installed" \
-      || print_error "npm install failed in ${pi_src}"
-  fi
 fi
 
 # --- Secrets ---

@@ -12,7 +12,6 @@ Brewfile\.local
 \.claude
 Raycast\.rayconfig
 docs
-pi
 windows
 .+\.local$
 .+\.local\..+

@@ -11,8 +11,6 @@ supported_files=(
   ".config/opencode/opencode.local.jsonc"
   "Brewfile.local"
   ".skills.local"
-  ".pi/agent/settings.local.json"
-  ".pi/agent/mcp.local.json"
   ".npmrc.local"
 )
 files=()
