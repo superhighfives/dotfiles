@@ -8,10 +8,11 @@
 # windows/install.ps1 from PowerShell for the native Windows apps.
 #
 # Usage:
-#   bash install.sh [--skip-personal] 2>&1 | tee ~/install.log
+#   bash install.sh [--skip-personal] [--upgrade] 2>&1 | tee ~/install.log
 #
 # Options:
 #   --skip-personal   Skip installing apps from Brewfile.personal
+#   --upgrade         Also upgrade Homebrew packages that are already installed
 #
 # Work-specific config (registries, work git identity, etc) is loaded
 # automatically when matching .local overlay files are present on the machine.
@@ -23,6 +24,7 @@ DOTFILES_REPO="https://github.com/superhighfives/dotfiles"
 DOTFILES_DIR="${HOME}/Development/dotfiles"
 SSH_EMAIL="hi@charliegleason.com"
 SKIP_PERSONAL=false
+UPGRADE=false
 
 # Mac App Store apps: "Name|ID"
 # These are installed interactively via mas, not brew bundle,
@@ -48,6 +50,10 @@ for arg in "$@"; do
   case "$arg" in
     --skip-personal)
       SKIP_PERSONAL=true
+      shift
+      ;;
+    --upgrade)
+      UPGRADE=true
       shift
       ;;
   esac
@@ -81,10 +87,13 @@ print_step()    { printf "\n%s %b\n" "${yellow}→${reset}" "$1"; }
 # fail with transient network errors (e.g. "curl: (35) Send failure: Broken
 # pipe"). `brew bundle` is idempotent — already-installed packages are skipped
 # with "Using ..." — so retrying only re-attempts what failed.
+# Without --upgrade, bundle only installs what is missing. By default it also
+# upgrades every outdated entry, which is most of the time a re-run takes.
 brew_bundle() {
-  local attempt=1 max=3
+  local attempt=1 max=3 upgrade_flag="--no-upgrade"
+  [[ "${UPGRADE}" == true ]] && upgrade_flag="--upgrade"
   while true; do
-    if brew bundle "$@"; then
+    if brew bundle install "${upgrade_flag}" "$@"; then
       return 0
     fi
     if (( attempt >= max )); then
@@ -261,20 +270,24 @@ if [[ -d "${DOTFILES_DIR}/.githooks" ]]; then
   print_success "Git hooks enabled (.githooks)"
 fi
 
-# --- Refresh Homebrew ---
-# On a fresh machine these are near-instant. On a re-run they pull the latest
-# package index, upgrade installed formulae/casks, and prune old versions so
-# deprecation warnings (and security fixes) surface here rather than later.
+# --- Refresh Homebrew (--upgrade only) ---
+# Upgrades every installed formula and cask, so it is slow on a re-run. A cask
+# upgrade removes the old app and moves the new one in. Skip casks marked
+# `auto_updates`: those apps (Chrome, Figma, Discord, ...) update themselves.
 # A single broken package (e.g. a cask whose files went missing) makes
 # `brew upgrade` exit non-zero, so report it rather than abort the install.
-print_step "Refreshing Homebrew"
-brew update
-if brew upgrade; then
-  brew cleanup
-  print_success "Homebrew refreshed"
+if [[ "${UPGRADE}" == true ]]; then
+  print_step "Refreshing Homebrew"
+  brew update
+  if HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade; then
+    brew cleanup
+    print_success "Homebrew refreshed"
+  else
+    brew cleanup
+    print_error "Some packages failed to upgrade; see the errors above"
+  fi
 else
-  brew cleanup
-  print_error "Some packages failed to upgrade; see the errors above"
+  print_info "Skipping Homebrew upgrades (run with --upgrade, or run brew upgrade later)"
 fi
 
 # --- Install packages from Brewfile ---

@@ -12,6 +12,8 @@ bash install.sh 2>&1 | tee ~/install.log
 
 The script is idempotent — safe to run multiple times. It will skip anything already installed. Use `bash`, not `sh`: on Ubuntu `sh` is dash, which can't run it.
 
+A re-run does not upgrade packages that are already installed. Add `--upgrade` to also run `brew update`/`upgrade`/`cleanup` and upgrade outdated Brewfile entries. Casks marked `auto_updates` are left to update themselves.
+
 ### Windows (WSL)
 
 On Windows the dev environment lives in WSL, and native apps are installed separately with winget (plus Hex, from its own installer).
@@ -67,8 +69,8 @@ The install script handles everything in order:
 3. **Xcode CLT** — ensures Command Line Tools are installed
 4. **Homebrew** — installs the package manager if missing
 5. **Dotfiles repo** — clones the repo if absent, then points `core.hooksPath` at `.githooks` (enabling the pre-commit drift check)
-6. **Homebrew refresh** — `brew update`/`upgrade`/`cleanup`, so deprecations and security fixes surface here rather than later
-7. **Packages** — installs from `Brewfile` (always), `Brewfile.personal` (unless `--skip-personal`), and `Brewfile.local` if present
+6. **Homebrew refresh** (`--upgrade` only) — `brew update`/`upgrade`/`cleanup`, so deprecations and security fixes surface here rather than later
+7. **Packages** — installs missing packages from `Brewfile` (always), `Brewfile.personal` (unless `--skip-personal`), and `Brewfile.local` if present
 8. **Mac App Store** — installs MAS apps via `mas` (skipped if `mas` isn't available)
 9. **mise** — sets up runtime version management (Node, Bun, pnpm, uv)
 10. **Default shell** — sets zsh as the login shell (starship and the zsh plugins come from the `Brewfile`)
