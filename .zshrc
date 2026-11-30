@@ -138,6 +138,7 @@ command -v rg &>/dev/null && alias grep='rg'
 alias gco='git checkout'
 alias gst='git status'
 alias gpr='git pull --rebase'
+alias gp='git push'
 
 # Man pages in color. MANROFFOPT stops groff from writing raw escape codes.
 if command -v bat &>/dev/null; then
