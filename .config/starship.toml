@@ -26,6 +26,23 @@ symbol = ''
 [nodejs]
 symbol = '[⬢](bold green) '
 
+# Color each git status symbol by meaning, like p10k did: yellow for
+# changes, blue for untracked, green for staged and for commits to push or
+# pull, red for problems. The brackets are dimmed so the symbols stand out.
+[git_status]
+style = 'dimmed white'
+conflicted = '[=](bold red)'
+deleted = '[✘](red)'
+renamed = '[»](yellow)'
+modified = '[!](yellow)'
+typechanged = '[!](yellow)'
+staged = '[+](green)'
+untracked = '[?](blue)'
+stashed = '[\$](cyan)'
+ahead = '[⇡${count}](green)'
+behind = '[⇣${count}](green)'
+diverged = '[⇡${ahead_count}⇣${behind_count}](yellow)'
+
 # The gcloud module shows the active account and project in every directory.
 # That is noise on most prompts. Run `gcloud config list` when you need it.
 [gcloud]
