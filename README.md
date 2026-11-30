@@ -71,18 +71,16 @@ The install script handles everything in order:
 7. **Packages** — installs from `Brewfile` (always), `Brewfile.personal` (unless `--skip-personal`), and `Brewfile.local` if present
 8. **Mac App Store** — installs MAS apps via `mas` (skipped if `mas` isn't available)
 9. **mise** — sets up runtime version management (Node, Bun, pnpm, uv)
-10. **oh-my-zsh** — installs the zsh framework
-11. **Powerlevel10k** — installs the prompt theme
-12. **zsh plugins** — zsh-autosuggestions, zsh-syntax-highlighting
-13. **SSH** — generates an Ed25519 key and configures commit signing
-14. **Dotfiles** — symlinks configs to `~` using [GNU Stow](https://www.gnu.org/software/stow/), creates `~/.claude/CLAUDE.md` so Claude Code imports `~/INSTRUCTIONS.md`, links `~/.claude/settings.json` to the tracked `.claude/settings.json` (backing up any real file first), then repoints `~/.npmrc` at `~/.npmrc.local` if present
-15. **GitHub authentication** — runs `gh auth login` when needed so GitHub-hosted skill installs can authenticate
-16. **Agent skills** — runs `scripts/install-skills.sh` for shared skills, then symlinks all skills into Claude Code (`~/.claude/skills`) and OpenCode (`~/.config/opencode/commands/`)
-17. **MCP servers** — registers Claude Code MCP servers (skipped if the `claude` CLI isn't installed)
-18. **Secrets** — creates `~/.secrets` and prompts for your npm token
-19. **Editor extensions** — Zed auto-installs extensions on first launch via `auto_install_extensions` in `.config/zed/settings.json`
-20. **Raycast** — imports settings from `Raycast.rayconfig` if present
-21. **Config drift** — runs `scripts/config-drift.sh` as a non-fatal check for `.config` entries git is silently ignoring
+10. **Default shell** — sets zsh as the login shell (starship and the zsh plugins come from the `Brewfile`)
+11. **SSH** — generates an Ed25519 key and configures commit signing
+12. **Dotfiles** — symlinks configs to `~` using [GNU Stow](https://www.gnu.org/software/stow/), creates `~/.claude/CLAUDE.md` so Claude Code imports `~/INSTRUCTIONS.md`, links `~/.claude/settings.json` to the tracked `.claude/settings.json` (backing up any real file first), then repoints `~/.npmrc` at `~/.npmrc.local` if present
+13. **GitHub authentication** — runs `gh auth login` when needed so GitHub-hosted skill installs can authenticate
+14. **Agent skills** — runs `scripts/install-skills.sh` for shared skills, then symlinks all skills into Claude Code (`~/.claude/skills`) and OpenCode (`~/.config/opencode/commands/`)
+15. **MCP servers** — registers Claude Code MCP servers (skipped if the `claude` CLI isn't installed)
+16. **Secrets** — creates `~/.secrets` and prompts for your npm token
+17. **Editor extensions** — Zed auto-installs extensions on first launch via `auto_install_extensions` in `.config/zed/settings.json`
+18. **Raycast** — imports settings from `Raycast.rayconfig` if present
+19. **Config drift** — runs `scripts/config-drift.sh` as a non-fatal check for `.config` entries git is silently ignoring
 
 ## What's Included
 
@@ -90,8 +88,8 @@ The install script handles everything in order:
 
 | File | Purpose |
 |------|---------|
-| `.zshrc` | Shell config — Powerlevel10k, plugins, aliases, fzf, zoxide, mise |
-| `.p10k.zsh` | Powerlevel10k prompt theme |
+| `.zshrc` | Shell config — stock zsh, starship, plugins, aliases, fzf, atuin, zoxide, mise |
+| `.config/starship.toml` | Starship prompt config |
 | `.zprofile` | Shell profile (login shell setup) |
 | `.gitconfig` | Git settings — delta diffs, SSH signing, color, aliases. Includes `~/.gitconfig.local` if present. |
 | `.gitignore_global` | Global git ignores (macOS artifacts) |
@@ -280,7 +278,7 @@ export NPM_TOKEN="your-token-here"
 ## What I Use
 
 - **Terminal**: Rex (private beta), with [Ghostty](https://ghostty.org/) as a fallback
-- **Shell**: zsh + [oh-my-zsh](https://github.com/ohmyzsh/ohmyzsh) + [Powerlevel10k](https://github.com/romkatv/powerlevel10k)
+- **Shell**: zsh (no framework) + [Starship](https://starship.rs/) + [Atuin](https://atuin.sh/)
 - **Editor**: [Zed](https://zed.dev) (fast editor with native AI agent panel)
 - **Version manager**: [mise](https://mise.jdx.dev/)
 

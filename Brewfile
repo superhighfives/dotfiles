@@ -22,9 +22,12 @@ brew "neovim"                        # hyperextensible vim-based text editor
 brew "prettyping"                    # prettier ping output
 brew "rclone"                        # cloud storage sync
 brew "ripgrep"                       # grep replacement, very fast
+brew "starship"                      # shell prompt (config in .config/starship.toml)
 brew "stow"                          # symlinks dotfiles into ~
 brew "tmux"                          # terminal multiplexer
 brew "zoxide"                        # smart cd replacement (z/zi)
+brew "zsh-autosuggestions"           # suggests commands from history as you type
+brew "zsh-syntax-highlighting"       # colors commands as you type
 
 # --- Development ---
 brew "biome"                         # JavaScript/TypeScript formatter and linter

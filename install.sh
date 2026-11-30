@@ -380,49 +380,18 @@ if [[ -f "${DOTFILES_DIR}/.tool-versions" ]]; then
   fi
 fi
 
-# --- oh-my-zsh ---
-print_step "Setting up oh-my-zsh"
-if [[ ! -d "${HOME}/.oh-my-zsh" ]]; then
-  print_info "Installing oh-my-zsh..."
-  sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
-  if ! grep -q "$(command -v zsh)" /etc/shells; then
-    command -v zsh | sudo tee -a /etc/shells
+# --- Default shell ---
+# The prompt (starship) and zsh plugins come from the Brewfile.
+print_step "Setting zsh as the default shell"
+ZSH_BIN="$(command -v zsh)"
+if [[ "${SHELL##*/}" != "zsh" ]]; then
+  if ! grep -qx "${ZSH_BIN}" /etc/shells; then
+    echo "${ZSH_BIN}" | sudo tee -a /etc/shells
   fi
-  sudo chsh -s "$(command -v zsh)" "${USER}"
-  print_success "oh-my-zsh installed"
+  sudo chsh -s "${ZSH_BIN}" "${USER}"
+  print_success "Default shell set to ${ZSH_BIN}"
 else
-  print_success "oh-my-zsh already installed"
-fi
-
-# --- Powerlevel10k theme ---
-print_step "Setting up Powerlevel10k"
-P10K_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
-if [[ ! -d "${P10K_DIR}" ]]; then
-  print_info "Installing Powerlevel10k..."
-  git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "${P10K_DIR}"
-  print_success "Powerlevel10k installed"
-else
-  print_success "Powerlevel10k already installed"
-fi
-
-# --- zsh plugins ---
-print_step "Setting up zsh plugins"
-ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
-
-if [[ ! -d "${ZSH_CUSTOM}/plugins/zsh-autosuggestions" ]]; then
-  print_info "Installing zsh-autosuggestions..."
-  git clone https://github.com/zsh-users/zsh-autosuggestions "${ZSH_CUSTOM}/plugins/zsh-autosuggestions"
-  print_success "zsh-autosuggestions installed"
-else
-  print_success "zsh-autosuggestions already installed"
-fi
-
-if [[ ! -d "${ZSH_CUSTOM}/plugins/zsh-syntax-highlighting" ]]; then
-  print_info "Installing zsh-syntax-highlighting..."
-  git clone https://github.com/zsh-users/zsh-syntax-highlighting "${ZSH_CUSTOM}/plugins/zsh-syntax-highlighting"
-  print_success "zsh-syntax-highlighting installed"
-else
-  print_success "zsh-syntax-highlighting already installed"
+  print_success "zsh is already the default shell"
 fi
 
 # --- SSH key ---

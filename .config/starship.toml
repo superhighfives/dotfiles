@@ -1,0 +1,32 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# Starship defaults, with a few changes to match the old Powerlevel10k
+# "lean" prompt: no blank line between prompts, the time on the right,
+# and a 3s threshold before the command duration shows.
+# Defaults: https://starship.rs/config/
+
+add_newline = false
+right_format = '$time'
+
+[cmd_duration]
+min_time = 3_000
+
+[time]
+disabled = false
+format = '[$time]($style)'
+time_format = '%-I:%M:%S %p'
+style = 'dimmed white'
+
+# Not every terminal here has a Nerd Font (Ghostty bundles one, others do
+# not), so replace the default Nerd Font glyphs that show as a missing-glyph
+# box. p10k also showed no branch icon. Values from `starship preset no-nerd-font`.
+[git_branch]
+symbol = ''
+
+[nodejs]
+symbol = '[⬢](bold green) '
+
+# The gcloud module shows the active account and project in every directory.
+# That is noise on most prompts. Run `gcloud config list` when you need it.
+[gcloud]
+disabled = true

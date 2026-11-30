@@ -39,32 +39,9 @@ if [[ $TERM_PROGRAM == (zed|ghostty|Apple_Terminal) && -z $TMUX && -z $NO_TMUX ]
   # If tmux fails to start, fall through to a normal shell.
 fi
 
-# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
-# Initialization code that may require console input (password prompts, [y/n]
-# confirmations, etc.) must go above this block; everything else may go below.
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
-fi
-
-# Path to your Oh My Zsh installation
-export ZSH="$HOME/.oh-my-zsh"
-
-# Theme
-ZSH_THEME="powerlevel10k/powerlevel10k"
-
-# Plugins
-plugins=(
-  colored-man-pages
-  command-not-found
-  git
-  uv
-  zsh-autosuggestions
-  zsh-syntax-highlighting
-)
-
-source $ZSH/oh-my-zsh.sh
-
 # --- Homebrew ---
+# brew shellenv also adds Homebrew's site-functions to fpath, so it must run
+# before compinit below.
 if [[ -x "/opt/homebrew/bin/brew" ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 elif [[ -x "/usr/local/bin/brew" ]]; then
@@ -73,9 +50,37 @@ elif [[ -x "/home/linuxbrew/.linuxbrew/bin/brew" ]]; then
   eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 fi
 
-if command -v brew &>/dev/null; then
-  FPATH="$(brew --prefix)/share/zsh/site-functions:${FPATH}"
-fi
+# --- Shell options ---
+# The parts of oh-my-zsh's lib/ that we used. Atuin owns history search, but
+# zsh still writes $HISTFILE, which atuin can import from.
+HISTFILE=~/.zsh_history
+HISTSIZE=50000
+SAVEHIST=10000
+setopt extended_history hist_expire_dups_first hist_ignore_dups hist_ignore_space hist_verify share_history
+setopt auto_cd auto_pushd pushd_ignore_dups pushd_minus
+setopt interactive_comments
+
+# --- Completion ---
+autoload -Uz compinit && compinit
+zstyle ':completion:*' menu select
+# Case-insensitive, then partial-word and substring matches.
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
+zstyle ':completion:*' list-colors ''
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/compcache"
+command -v uv &>/dev/null && eval "$(uv generate-shell-completion zsh)"
+
+# --- Key bindings ---
+# Emacs mode. Atuin binds ctrl+r and the up arrow later on.
+bindkey -e
+bindkey '^[[H' beginning-of-line     # Home
+bindkey '^[[F' end-of-line           # End
+bindkey '^[[3~' delete-char          # Delete
+bindkey '^[[1;5C' forward-word       # ctrl+right
+bindkey '^[[1;5D' backward-word      # ctrl+left
+bindkey '^[[Z' reverse-menu-complete # shift+tab
+autoload -Uz edit-command-line && zle -N edit-command-line
+bindkey '^X^E' edit-command-line     # open the command in $EDITOR
 
 # --- Editor ---
 code() {
@@ -98,8 +103,7 @@ fi
 # No ssh-add here. Apple's launchd ssh-agent already re-adds the key on login
 # from the Keychain, and ~/.ssh/config (AddKeysToAgent + UseKeychain) covers
 # on-demand loading. A startup ssh-add just races that agent: run early enough
-# it prompts for a passphrase below the p10k instant-prompt block, which breaks
-# instant prompt.
+# it blocks every new shell on a passphrase prompt.
 #
 # Linux/WSL has no launchd agent, so start one shared agent per login on a
 # fixed socket (every shell reuses it). Still no ssh-add: ~/.ssh/config's
@@ -129,6 +133,17 @@ command -v eza &>/dev/null && alias la='eza -la --icons'
 command -v eza &>/dev/null && alias lt='eza --tree --level=2'
 
 command -v rg &>/dev/null && alias grep='rg'
+
+# The oh-my-zsh git plugin aliases still in use.
+alias gco='git checkout'
+alias gst='git status'
+alias gpr='git pull --rebase'
+
+# Man pages in color. MANROFFOPT stops groff from writing raw escape codes.
+if command -v bat &>/dev/null; then
+  export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+  export MANROFFOPT='-c'
+fi
 
 # --- fzf (fuzzy finder) ---
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
@@ -234,9 +249,6 @@ if command -v rclone &>/dev/null; then
   alias mount-titan='mount-encrypted-storage titan'
 fi
 
-# --- Powerlevel10k ---
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
-
 # opencode local overlay (auto-loads if present)
 [[ -f ~/.config/opencode/opencode.local.jsonc ]] && \
   export OPENCODE_CONFIG="$HOME/.config/opencode/opencode.local.jsonc"
@@ -246,3 +258,16 @@ fi
 
 # bun completions
 [ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
+
+# --- Prompt and plugins ---
+# Config lives in ~/.config/starship.toml.
+command -v starship &>/dev/null && eval "$(starship init zsh)"
+
+if [[ -n $HOMEBREW_PREFIX ]]; then
+  [[ -f $HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] \
+    && source $HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+  # zsh-syntax-highlighting must load last: it wraps every widget defined
+  # before it (fzf, atuin, zoxide), and misses any defined after.
+  [[ -f $HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] \
+    && source $HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+fi
