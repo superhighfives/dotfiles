@@ -26,6 +26,10 @@ if [[ -d "$HOME/.local/share/mise/shims" ]]; then
   export PATH="$HOME/.local/share/mise/shims:$PATH"
 fi
 
+# Let mise read a project's .nvmrc / .node-version. mise ignores them by
+# default, so projects that pin Node that way ran ~/.tool-versions' Node.
+export MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=node
+
 # gcloud refuses to run on macOS's /usr/bin/python3 (3.9), which is what it
 # finds first once .zshrc re-runs brew shellenv. Point it at a supported one.
 if [[ -z "$CLOUDSDK_PYTHON" ]]; then
