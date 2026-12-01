@@ -788,13 +788,15 @@ if [[ -d "${HOME}/.agents/skills" ]]; then
   # every skill at ~/.agents/skills/<name>/SKILL.md, ensure a matching symlink
   # exists. These symlinks are gitignored - install.sh is the source of truth,
   # so re-run it after adding a skill (the loop is idempotent).
+  # Use an absolute target: ~/.config/opencode is stowed (a symlink into this
+  # repo), so a relative target resolves from the repo, not from $HOME.
   print_step "Linking agent skills into OpenCode"
   mkdir -p "${HOME}/.config/opencode/commands"
   for skill in "${HOME}"/.agents/skills/*/SKILL.md; do
     [[ -f "${skill}" ]] || continue
     name="$(basename "$(dirname "${skill}")")"
     link="${HOME}/.config/opencode/commands/${name}.md"
-    target="../../../.agents/skills/${name}/SKILL.md"
+    target="${HOME}/.agents/skills/${name}/SKILL.md"
     if [[ -L "${link}" && "$(readlink "${link}")" == "${target}" ]]; then
       continue
     fi

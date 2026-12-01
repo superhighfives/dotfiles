@@ -191,9 +191,9 @@ scripts/install-skills.sh                   # opencode + claude-code
 scripts/install-skills.sh --skip-personal   # opencode only (work machines)
 ```
 
-Installed skills land in `~/.agents/skills/` — which is stowed into the repo as `.agents/skills/` — so both agents pick them up automatically. Because they're reproducible from `.skills`, that installed content is **gitignored, not committed**; a fresh clone gets skills by running the script (or `install.sh`, which calls it). `install.sh` also symlinks `~/.claude/skills` → `~/.agents/skills` so Claude Code sees the same set. Update everything later with `npx skills update -g`.
+Installed skills land in `~/.agents/skills/`, a real directory outside this repo. Because they're reproducible from `.skills`, that installed content is **not committed**; a fresh clone gets skills by running the script (or `install.sh`, which calls it). `install.sh` also symlinks `~/.claude/skills` → `~/.agents/skills` so Claude Code sees the same set, and links each skill into `~/.config/opencode/commands/` as a slash command. Update everything later with `npx skills update -g`.
 
-The lock file at `.agents/.skill-lock.json` tracks installed versions but is gitignored — it can contain private skill URLs from `~/.skills.local`.
+The lock file at `~/.agents/.skill-lock.json` tracks installed versions. Keep it out of the repo — it can contain private skill URLs from `~/.skills.local`.
 
 ### Machine-specific skills
 
