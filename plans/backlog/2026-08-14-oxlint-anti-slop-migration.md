@@ -1,3 +1,10 @@
+---
+title: Oxlint and anti-slop migration
+status: Backlog
+created: 2026-08-14
+updated: 2026-12-01
+---
+
 # Oxlint + anti-slop migration plan
 
 Plan for trying [oxlint](https://oxc.rs) and adopting [anti-slop](https://github.com/dmmulroy/anti-slop) across projects.
