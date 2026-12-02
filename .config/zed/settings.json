@@ -96,12 +96,27 @@
       "enable_language_server": true,
       "inlay_hints": {
         "enabled": true,
+        // Type hints are hidden. Hold Ctrl to show every hint for a moment.
+        "show_type_hints": false,
+        "show_parameter_hints": true,
+        "show_other_hints": true,
+        "show_background": true,
+        "toggle_on_modifiers_press": { "control": true },
       },
       "language_servers": ["typescript-ls", "!vtsls", "eslint", "biome"],
       "formatter": { "language_server": { "name": "biome" } },
       "code_actions_on_format": { "source.organizeImports.biome": true },
     },
     "TSX": {
+      "inlay_hints": {
+        "enabled": true,
+        // Type hints are hidden. Hold Ctrl to show every hint for a moment.
+        "show_type_hints": false,
+        "show_parameter_hints": true,
+        "show_other_hints": true,
+        "show_background": true,
+        "toggle_on_modifiers_press": { "control": true },
+      },
       "language_servers": ["typescript-ls", "!vtsls", "eslint", "biome"],
       "formatter": { "language_server": { "name": "biome" } },
       "code_actions_on_format": { "source.organizeImports.biome": true },
