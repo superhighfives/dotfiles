@@ -66,3 +66,17 @@ diverged = '[⇡${ahead_count}⇣${behind_count}](yellow)'
 # That is noise on most prompts. Run `gcloud config list` when you need it.
 [gcloud]
 disabled = true
+
+# Over SSH, show the host name in a colored block (for
+# example " mini "), so a remote shell is clear at a glance. Local shells
+# show nothing (ssh_only is the default). 256-color numbers, like .tmux.conf;
+# starship dropped the named "bg:magenta".
+[hostname]
+ssh_symbol = ''
+format = '[ $hostname ]($style) '
+style = 'bold fg:16 bg:141'
+
+# The username shows over SSH too ("superhighfives in"). It is always the
+# same user, so hide it and let the host block lead the prompt.
+[username]
+disabled = true
