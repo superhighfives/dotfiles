@@ -62,6 +62,9 @@ Library/Application Support/Windsurf/
 .config/opencode/rules/
 .config/opencode/skills/
 .config/opencode/tools/
+# v2 background service password and migration backups
+.config/opencode/service*.json
+.config/opencode/v1-backup-*/
 
 # zed - track settings, but not runtime state
 !.config/zed/
