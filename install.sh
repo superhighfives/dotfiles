@@ -680,6 +680,18 @@ if [[ ! -L "${claude_settings}" || "$(readlink "${claude_settings}")" != "${clau
   print_success "Linked ~/.claude/settings.json -> ${claude_settings_target}"
 fi
 
+claude_agents="${HOME}/.claude/agents"
+claude_agents_target="${DOTFILES_DIR}/.claude/agents"
+if [[ ! -L "${claude_agents}" || "$(readlink "${claude_agents}")" != "${claude_agents_target}" ]]; then
+  if [[ -e "${claude_agents}" && ! -L "${claude_agents}" ]]; then
+    backup="${claude_agents}.backup.$(date +%Y%m%d%H%M%S)"
+    mv "${claude_agents}" "${backup}"
+    print_info "Moved existing ~/.claude/agents to ${backup}"
+  fi
+  ln -sfn "${claude_agents_target}" "${claude_agents}"
+  print_success "Linked ~/.claude/agents -> ${claude_agents_target}"
+fi
+
 # If ~/.npmrc.local exists, point ~/.npmrc at it. npm/pnpm/bun read ~/.npmrc
 # directly with no include mechanism, so we override the stow-managed symlink.
 # All other .local overlays (.zshrc.local, .gitconfig.local, opencode.local.jsonc)
