@@ -243,11 +243,11 @@ func killport() {
   fi
 }
 
-# --- rclone mount aliases (conditional) ---
+# --- rclone backup mounts (conditional, see .local/bin/backup) ---
 if command -v rclone &>/dev/null; then
-  alias mount-brightly='mount-encrypted-storage brightly'
-  alias mount-general='mount-encrypted-storage general'
-  alias mount-titan='mount-encrypted-storage titan'
+  alias mount-brightly='backup mount brightly'
+  alias mount-general='backup mount general'
+  alias mount-titan='backup mount titan'
 fi
 
 # opencode local overlay (auto-loads if present)

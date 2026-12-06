@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# backup: mount, search, browse, and preview rclone backup remotes.
+#
+# A short name such as "brightly" means the crypt remote "b2-storage-brightly:".
+# A name that contains a colon (for example "r2:bucket") is used as-is.
+set -euo pipefail
+
+MOUNT_ROOT="$HOME/.mount"
+STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/backup"
+INDEX_MAX_AGE_MINUTES=1440
+PREVIEW_BYTES=262144
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+usage() {
+  cat <<'EOF'
+Usage: backup <command> [name]
+
+  status             Show remotes, mounts, and index age
+  mount <name>       Mount in the background at ~/.mount/<name>
+  unmount <name>     Wait for pending uploads, then unmount
+  open <name>        Open the mount in Finder (mounts first if needed)
+  browse <name>      Browse the mount with yazi (mounts first if needed)
+  find <name> [q]    Fuzzy search all files, with a preview pane
+  refresh <name>     Rebuild the search index and the mount's directory cache
+
+Names: "brightly" means b2-storage-brightly:. Use "remote:path" for other remotes.
+
+Keys in find:
+  enter   open the file           ctrl-v  Quick Look
+  ctrl-y  copy the path           ctrl-d  download to the current folder
+  ctrl-o  show in Finder
+EOF
+}
+
+die() { echo "backup: $*" >&2; exit 1; }
+
+remote_of() {
+  local r
+  if [[ $1 == *:* ]]; then r=$1; else r="b2-storage-$1:"; fi
+  # Paths are appended directly, so "r2:bucket" must become "r2:bucket/".
+  [[ $r == *: || $r == */ ]] || r+=/
+  echo "$r"
+}
+slug_of()      { echo "${1//[^A-Za-z0-9._-]/_}"; }
+mount_dir_of() { echo "$MOUNT_ROOT/$(slug_of "$1")"; }
+socket_of()    { echo "$STATE_DIR/$(slug_of "$1").sock"; }
+index_of()     { echo "$STATE_DIR/$(slug_of "$1").index"; }
+log_of()       { echo "$STATE_DIR/$(slug_of "$1").log"; }
+is_mounted()   { mount | grep -qF " on $(mount_dir_of "$1") ("; }
+rc()           { rclone rc --unix-socket "$(socket_of "$1")" "${@:2}"; }
+
+cmd_mount() {
+  local name=$1 remote dir
+  remote=$(remote_of "$name")
+  dir=$(mount_dir_of "$name")
+  if is_mounted "$name"; then
+    echo "$name is already mounted at $dir"
+    return
+  fi
+  rclone lsd "$remote" >/dev/null 2>&1 || die "cannot reach $remote"
+  mkdir -p "$dir" "$STATE_DIR"
+  rm -f "$(socket_of "$name")"
+  # B2 cannot notify rclone of changes, so keep the directory tree in memory
+  # until unmount and load all of it at start. Use "backup refresh" to see
+  # changes made outside this mount.
+  rclone nfsmount --daemon \
+    --rc --rc-addr "unix://$(socket_of "$name")" \
+    --log-file "$(log_of "$name")" \
+    --log-level "${RCLONE_LOG_LEVEL:-NOTICE}" \
+    --volname "$(slug_of "$name")" \
+    --allow-other \
+    --transfers 8 \
+    --buffer-size 32M \
+    --dir-cache-time 1000h \
+    --vfs-refresh \
+    --vfs-cache-mode full \
+    --vfs-cache-max-size 16G \
+    "$remote" "$dir"
+  is_mounted "$name" || die "mount failed, see $(log_of "$name")"
+  echo "Mounted $remote at $dir"
+}
+
+ensure_mounted() { is_mounted "$1" || cmd_mount "$1" >&2; }
+
+cmd_unmount() {
+  local name=$1 dir pending pid
+  dir=$(mount_dir_of "$name")
+  is_mounted "$name" || die "$name is not mounted"
+  # Writes upload in the background. Wait for them, so that none stay only in the local cache.
+  while pending=$(rc "$name" vfs/stats 2>/dev/null |
+    jq '.diskCache | (.uploadsInProgress // 0) + (.uploadsQueued // 0)') && ((pending > 0)); do
+    echo "Waiting for $pending upload(s)..."
+    sleep 5
+  done
+  pid=$(rc "$name" core/pid 2>/dev/null | jq -r '.pid // empty') || true
+  umount "$dir" || die "cannot unmount $dir, close any open files and try again"
+  # nfsmount keeps its NFS server running after umount, so stop it too.
+  [[ -n $pid ]] && kill "$pid" 2>/dev/null || true
+  echo "Unmounted $dir"
+}
+
+cmd_status() {
+  local r name index mounted indexed
+  printf '%-14s %-8s %s\n' NAME MOUNTED INDEXED
+  for r in $(rclone listremotes); do
+    [[ $r == b2-storage-* ]] || continue
+    name=${r#b2-storage-}
+    name=${name%:}
+    index=$(index_of "$name")
+    mounted=no
+    is_mounted "$name" && mounted=yes
+    indexed=never
+    [[ -f $index ]] && indexed=$(date -r "$index" '+%Y-%m-%d %H:%M')
+    printf '%-14s %-8s %s\n' "$name" "$mounted" "$indexed"
+  done
+}
+
+cmd_refresh() {
+  local name=$1 remote index
+  remote=$(remote_of "$name")
+  index=$(index_of "$name")
+  mkdir -p "$STATE_DIR"
+  echo "Indexing $remote..." >&2
+  rclone lsf -R --fast-list "$remote" >"$index.tmp"
+  mv "$index.tmp" "$index"
+  echo "$(wc -l <"$index" | tr -d ' ') entries" >&2
+  if is_mounted "$name"; then
+    rc "$name" vfs/refresh recursive=true _async=true >/dev/null
+    echo "Refreshing the mount's directory cache in the background" >&2
+  fi
+}
+
+cmd_find() {
+  local name=$1 query=${2:-} index self n
+  index=$(index_of "$name")
+  if [[ ! -s $index || -n $(find "$index" -mmin +"$INDEX_MAX_AGE_MINUTES") ]]; then
+    cmd_refresh "$name"
+  fi
+  self=$(printf '%q' "$SELF")
+  n=$(printf '%q' "$name")
+  fzf --query "$query" --prompt "$name> " --with-shell 'bash -c' \
+    --preview "$self _preview $n {}" --preview-window 'right,50%' \
+    --bind "enter:execute($self _action open $n {})" \
+    --bind "ctrl-v:execute-silent($self _action quicklook $n {})" \
+    --bind "ctrl-y:execute-silent($self _action copy $n {})" \
+    --bind "ctrl-d:execute($self _action download $n {})" \
+    --bind "ctrl-o:execute-silent($self _action reveal $n {})" \
+    <"$index"
+}
+
+# Print a local path for a file: the mount path if mounted, otherwise a temporary download.
+# Folders and "show in Finder" always use the mount.
+local_path() {
+  local name=$1 path=$2 dest
+  if [[ $path == */ ]] || is_mounted "$name"; then
+    ensure_mounted "$name"
+    echo "$(mount_dir_of "$name")/$path"
+    return
+  fi
+  dest="${TMPDIR:-/tmp/}"
+  dest="${dest%/}/backup/$(slug_of "$name")/$path"
+  # copyto skips the transfer when the size and time already match.
+  rclone copyto "$(remote_of "$name")$path" "$dest" >&2
+  echo "$dest"
+}
+
+cmd_action() {
+  local action=$1 name=$2 path=$3 remote
+  remote=$(remote_of "$name")
+  case $action in
+    open) open "$(local_path "$name" "$path")" ;;
+    quicklook) qlmanage -p "$(local_path "$name" "$path")" >/dev/null 2>&1 ;;
+    reveal)
+      ensure_mounted "$name"
+      open -R "$(mount_dir_of "$name")/$path"
+      ;;
+    copy)
+      if is_mounted "$name"; then
+        printf '%s' "$(mount_dir_of "$name")/$path"
+      else
+        printf '%s' "$remote$path"
+      fi | pbcopy
+      ;;
+    download)
+      local dest
+      dest="./$(basename "$path")"
+      if [[ $path == */ ]]; then
+        rclone copy -P "$remote$path" "$dest"
+      else
+        rclone copyto -P "$remote$path" "$dest"
+      fi
+      echo "Saved to $(cd "$(dirname "$dest")" && pwd)/$(basename "$dest"). Press enter to continue."
+      read -r
+      ;;
+    *) die "unknown action: $action" ;;
+  esac
+}
+
+cmd_preview() {
+  local name=$1 path=$2 file mime
+  if [[ $path == */ ]]; then
+    # List the folder from the index, so that folder previews need no network.
+    awk -v p="$path" 'index($0, p) == 1 && length($0) > length(p) {
+      rest = substr($0, length(p) + 1); if (rest !~ /\/./) print rest }' "$(index_of "$name")"
+    return
+  fi
+  if is_mounted "$name"; then
+    file="$(mount_dir_of "$name")/$path"
+    mime=$(file -b --mime-type "$file")
+    stat -f '%z bytes, modified %Sm' "$file"
+    echo "$mime"
+  else
+    local meta
+    meta=$(rclone lsjson --stat "$(remote_of "$name")$path")
+    mime=$(jq -r .MimeType <<<"$meta")
+    jq -r '"\(.Size) bytes, modified \(.ModTime)\n\(.MimeType)"' <<<"$meta"
+  fi
+  echo
+  case $mime in
+    text/* | application/json | application/xml | application/javascript | *yaml* | *toml*) ;;
+    *) return ;;
+  esac
+  if [[ -n ${file:-} ]]; then
+    head -c "$PREVIEW_BYTES" "$file"
+  else
+    rclone cat --count "$PREVIEW_BYTES" "$(remote_of "$name")$path"
+  fi | bat --color=always --style=plain --paging=never --file-name "$path"
+}
+
+cmd=${1:-}
+[[ $# -gt 0 ]] && shift
+case $cmd in
+  status) cmd_status ;;
+  mount | unmount | open | browse | find | refresh | _preview | _action)
+    [[ $# -ge 1 ]] || { usage >&2; exit 1; }
+    case $cmd in
+      mount) cmd_mount "$1" ;;
+      unmount) cmd_unmount "$1" ;;
+      open) ensure_mounted "$1" && open "$(mount_dir_of "$1")" ;;
+      browse)
+        command -v yazi >/dev/null || die "yazi is not installed, run: brew install yazi"
+        ensure_mounted "$1" && yazi "$(mount_dir_of "$1")"
+        ;;
+      find) cmd_find "$@" ;;
+      refresh) cmd_refresh "$1" ;;
+      _preview) cmd_preview "$@" ;;
+      _action) cmd_action "$@" ;;
+    esac
+    ;;
+  -h | --help | help | "") usage ;;
+  *) usage >&2; exit 1 ;;
+esac

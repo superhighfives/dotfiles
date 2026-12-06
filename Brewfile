@@ -25,6 +25,7 @@ brew "ripgrep"                       # grep replacement, very fast
 brew "starship"                      # shell prompt (config in .config/starship.toml)
 brew "stow"                          # symlinks dotfiles into ~
 brew "tmux"                          # terminal multiplexer
+brew "yazi"                          # terminal file manager (used by `backup browse`)
 brew "zoxide"                        # smart cd replacement (z/zi)
 brew "zsh-autosuggestions"           # suggests commands from history as you type
 brew "zsh-syntax-highlighting"       # colors commands as you type

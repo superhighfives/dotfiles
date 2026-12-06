@@ -109,7 +109,7 @@ The install script handles everything in order:
 | `INSTRUCTIONS.md` | Global agent rules, stowed to `~/INSTRUCTIONS.md`. OpenCode loads it through `instructions` in `opencode.jsonc`; Claude Code imports it from `~/.claude/CLAUDE.md`, which `install.sh` creates |
 | `.config/opencode/agents/` | Read-only specialist subagents (reviewer, oracle, planner, security, …) |
 | `Library/Application Support/hex/settings.json` | Hex voice dictation settings |
-| `.local/bin/mount-encrypted-storage` | rclone NFS mount helper script |
+| `.local/bin/backup` | Mount, search, browse, and preview rclone backup remotes (`backup --help`) |
 
 ### CLI Tools (via Brewfile)
 
@@ -119,6 +119,7 @@ The install script handles everything in order:
 | [delta](https://github.com/dandavella/delta) | `diff` | Git diff viewer with syntax highlighting |
 | [fd](https://github.com/sharkdp/fd) | `find` | Fast, user-friendly file finder |
 | [fzf](https://github.com/junegunn/fzf) | — | Fuzzy finder for files, history, etc. |
+| [yazi](https://github.com/sxyazi/yazi) | — | Terminal file manager, used by `backup browse` |
 | [ripgrep](https://github.com/BurntSushi/ripgrep) | `grep` | Very fast regex search |
 | [zoxide](https://github.com/ajeetdsouza/zoxide) | `cd` | Smart directory jumping |
 | [htop](https://htop.dev/) | `top` | Interactive process viewer |
