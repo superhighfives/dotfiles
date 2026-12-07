@@ -518,6 +518,37 @@ EOF
   else
     print_success "ssh-agent SSH config already present"
   fi
+
+  # Load the key into the agent now, while the terminal can still show the
+  # passphrase prompt. Later steps clone private repos over SSH behind a
+  # spinner (the skills installer), which hides the prompt, so the clone
+  # hangs until it times out. Reuses .zshrc's fixed agent socket, so the key
+  # stays loaded for every shell until WSL or the machine restarts.
+  # ssh-add -l exits 1 for an empty agent and 2 for no agent; `|| rc=$?`
+  # keeps set -e from aborting on either.
+  key_fp="$(ssh-keygen -lf "${HOME}/.ssh/id_ed25519.pub" 2>/dev/null | awk '{print $2}')" || key_fp=""
+  rc=0; ssh-add -l >/dev/null 2>&1 || rc=$?
+  if [[ ${rc} == 2 ]]; then
+    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-${HOME}/.ssh}/ssh-agent.sock"
+    rc=0; ssh-add -l >/dev/null 2>&1 || rc=$?
+    if [[ ${rc} == 2 ]]; then
+      rm -f "${SSH_AUTH_SOCK}"
+      eval "$(ssh-agent -a "${SSH_AUTH_SOCK}")" >/dev/null
+    fi
+  fi
+  loaded_keys="$(ssh-add -l 2>/dev/null)" || loaded_keys=""
+  if [[ -n "${key_fp}" ]] && grep -qF "${key_fp}" <<<"${loaded_keys}"; then
+    print_success "SSH key already loaded in ssh-agent"
+  elif [[ "${INTERACTIVE}" == true ]]; then
+    print_info "Loading SSH key into ssh-agent (enter its passphrase)..."
+    if ssh-add "${HOME}/.ssh/id_ed25519"; then
+      print_success "SSH key loaded in ssh-agent"
+    else
+      print_error "SSH key not loaded - private skill repos may fail to clone. Run ssh-add, then re-run install.sh"
+    fi
+  else
+    print_info "SSH key not in ssh-agent (non-interactive) - private skill repos may fail to clone"
+  fi
 fi
 
 # Set up allowed_signers for git commit signing
