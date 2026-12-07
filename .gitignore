@@ -77,6 +77,11 @@ Library/Application Support/Windsurf/
 !.config/naps2/config.xml
 !.config/naps2/profiles.xml
 
+# openlogi - track config only, not its rotating backups, locks or socket
+!.config/openlogi/
+.config/openlogi/*
+!.config/openlogi/config.toml
+
 # Acknowledged ignores — intentionally untracked, listed explicitly so
 # scripts/config-drift.sh treats them as decided rather than as new drift.
 # Stripe CLI - config.toml holds API credentials
