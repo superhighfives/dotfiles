@@ -3,18 +3,18 @@
 # On Windows, the dev environment (zsh, Homebrew, mise, CLI tools, dotfiles)
 # lives in WSL and is set up by install.sh. This script handles the native
 # Windows half: GUI apps via winget (the Windows equivalent of the Brewfile
-# casks) and Zed's settings, which Windows Zed reads from %APPDATA%\Zed rather
-# than ~/.config/zed.
+# casks) and app settings, which Windows apps keep in their own folders
+# rather than ~/.config (see settings.psd1).
 #
 # Usage (from PowerShell, no admin needed - winget prompts for UAC per app):
 #   powershell -ExecutionPolicy Bypass -File windows\install.ps1 [-SkipPersonal]
 #
-# Safe to run repeatedly: installed apps are skipped, and existing Zed
+# Safe to run repeatedly: installed apps are skipped, and existing app
 # settings are backed up before being replaced.
 
 param(
   [switch]$SkipPersonal,
-  [switch]$SkipApps,                      # only do the Zed and WSL steps
+  [switch]$SkipApps,                      # only do the settings and WSL steps
   [string]$WslUser = 'superhighfives'     # created if WSL's default user is root
 )
 
@@ -29,6 +29,7 @@ function Write-Fail($msg)    { Write-Host "  [x] $msg" -ForegroundColor Red }
 # Store apps use their Microsoft Store product ID with the msstore source.
 $CoreApps = @(
   'AgileBits.1Password|winget'
+  'AprilNEA.OpenLogi|winget'            # instead of Logi Options+
   'Discord.Discord|winget'
   'Figma.Figma|winget'
   'GitHub.GitHubDesktop|winget'
@@ -94,6 +95,27 @@ function Install-Hex {
   }
 }
 
+# OpenLogi and Logi Options+ both need exclusive HID++ access to the receiver,
+# so only one of them can work. Offer to remove Options+ and the older Logi
+# Options. No --source: Logitech's own installer also registers these IDs.
+function Remove-LogiOptions {
+  foreach ($id in 'Logitech.OptionsPlus', 'Logitech.Options') {
+    winget list --id $id --exact --accept-source-agreements --disable-interactivity | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      Write-Ok "$id not installed"
+      continue
+    }
+    $answer = Read-Host "  $id stops OpenLogi from working. Uninstall it? [Y/n]"
+    if ($answer -match '^[nN]') {
+      Write-Info "Kept $id - quit it and its background agent before you start OpenLogi"
+      continue
+    }
+    winget uninstall --id $id --exact --disable-interactivity
+    if ($LASTEXITCODE -eq 0) { Write-Ok "$id uninstalled" }
+    else { Write-Fail "$id uninstall failed (exit $LASTEXITCODE)" }
+  }
+}
+
 # --- Apps ---
 Write-Step 'Installing apps with winget'
 if ($SkipApps) {
@@ -103,6 +125,7 @@ if ($SkipApps) {
   exit 1
 } else {
   $CoreApps | ForEach-Object { Install-App $_ }
+  Remove-LogiOptions
   Install-Hex
 
   if ($SkipPersonal) {
@@ -112,30 +135,12 @@ if ($SkipApps) {
   }
 }
 
-# --- Zed settings ---
-# Copied rather than symlinked: Windows symlinks need Developer Mode or admin,
-# and links into \\wsl$ paths are unreliable. Re-run this script after
-# changing the tracked settings.
-Write-Step 'Copying Zed settings'
-$ZedSource = Join-Path $DotfilesDir '.config\zed'
-$ZedTarget = Join-Path $env:APPDATA 'Zed'
-New-Item -ItemType Directory -Force -Path $ZedTarget | Out-Null
-foreach ($f in 'settings.json', 'keymap.json') {
-  $src = Join-Path $ZedSource $f
-  $dst = Join-Path $ZedTarget $f
-  if (-not (Test-Path $src)) { continue }
-  if ((Test-Path $dst) -and ((Get-FileHash $src).Hash -eq (Get-FileHash $dst).Hash)) {
-    Write-Ok "$f already up to date"
-    continue
-  }
-  if (Test-Path $dst) {
-    $backup = "$dst.bak-$(Get-Date -Format yyyyMMddHHmmss)"
-    Copy-Item $dst $backup
-    Write-Info "Backed up existing $f to $backup"
-  }
-  Copy-Item $src $dst -Force
-  Write-Ok "Copied $f"
-}
+# --- App settings ---
+# Copied rather than linked: Windows links need Developer Mode or admin, and
+# links into \\wsl$ paths are unreliable. The list is in settings.psd1. Run
+# settings.ps1 capture to copy changes made on Windows back into the repo.
+Write-Step 'Restoring app settings'
+& (Join-Path $PSScriptRoot 'settings.ps1') restore
 
 # --- WSL user ---
 # A distro installed without a first interactive launch (e.g. over SSH) never

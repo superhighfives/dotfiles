@@ -24,11 +24,15 @@ On Windows the dev environment lives in WSL, and native apps are installed separ
    printf '[user]\ndefault=<name>\n' >> /etc/wsl.conf
    ```
 2. **Inside WSL**, run the Quick Start above. Clone into the Linux home (`~/Development`), not `/mnt/c/...`. Filesystem access across the Windows boundary is far slower.
-3. **From PowerShell**, install the Windows apps and copy Zed's settings into `%APPDATA%\Zed`:
+3. **From PowerShell**, install the Windows apps, offer to remove Logi Options+ (it blocks OpenLogi), and restore the app settings listed in `windows/settings.psd1`:
    ```powershell
    powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu-24.04\home\<name>\Development\dotfiles\windows\install.ps1
    ```
-   Pass `-SkipPersonal` to skip personal apps. Re-run after changing the Zed settings (they're copied, not linked).
+   Pass `-SkipPersonal` to skip personal apps. Settings are copied, not linked, so they move in two directions:
+   - **Repo to Windows:** run `windows\settings.ps1 restore` (or `install.ps1` again). It backs up each file it replaces.
+   - **Windows to repo:** run `windows\settings.ps1 capture` after you change settings on Windows, then review and commit from WSL. It skips any file that looks like it holds a secret.
+
+   To back up another app, add an entry to `windows/settings.psd1`. Entries with `Mode = 'Seed'` (OpenLogi) are copied to Windows only when missing and never captured, because the app writes machine-specific state into the file.
 
 What differs on Linux/WSL: if Docker is installed, `install.sh` adds you to the `docker` group; Brewfile casks and `mas` entries are wrapped in `if OS.mac?` and skipped; Keychain SSH setup and Raycast import are macOS-only; git uses `osxkeychain` as its credential helper on macOS; on Linux, `install.sh` generates `~/.gitconfig.linux.local`, which swaps it for `gh auth git-credential`.
 
