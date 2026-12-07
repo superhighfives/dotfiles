@@ -64,7 +64,8 @@ Wrangler is only for projects that already use it – a `wrangler.jsonc`, `wrang
 - Keep commit messages short and imperative. Follow repository-specific conventions when they exist.
 - Before amending, re-read the staged diff and recent log. Rewrite the message when the commit's contents changed; do not leave a stale subject or body.
 - Do not force-push over human review activity without explicit approval. Fetch and check divergence before pushing an open change request branch.
-- Stop and confirm before committing, pushing, or creating or updating a PR/MR. Prior approval does not carry into a later action.
+- Commit your own changes without asking.
+- Stop and confirm before pushing, or creating or updating a PR/MR. Prior approval does not carry into a later action.
   - *Done when:* repository state is accounted for, unrelated changes remain untouched, and history-changing actions match the user's explicit scope.
 
 ## Pull and merge requests
