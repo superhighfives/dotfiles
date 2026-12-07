@@ -85,7 +85,7 @@ Wrangler is only for projects that already use it – a `wrangler.jsonc`, `wrang
 ## Orchestration
 
 - Maintain one coherent write path. Subagents are read-only advisors, reviewers, and scouts; you decide and edit.
-  - Exception: builder subagents may write only the one file the orchestrator assigns them, under a written contract.
+  - Exception: builder subagents may write only inside the file or git worktree the orchestrator assigns them, under a written contract. The orchestrator reviews and merges their work.
 - Match effort to risk. Work directly by default; use planning, parallel review, or security specialists for broad, risky, or security-sensitive changes.
 - Point reviewers at the actual repository and diff. Require evidence with `file:line` references.
 - Synthesize feedback into fix now, optional, and ignore. Escalate unapproved scope, architecture, or product decisions rather than deciding silently.
