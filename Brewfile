@@ -38,7 +38,7 @@ brew "actionlint"                    # GitHub Actions workflow linter
 brew "jq"                            # JSON processor
 brew "openssl@3"                     # TLS/SSL toolkit
 brew "shellcheck"                    # shell script linter
-brew "stripe/stripe-cli/stripe"      # Stripe CLI
+brew "stripe/stripe-cli/stripe" if OS.mac?   # Stripe CLI (formula is macOS-only)
 brew "superhighfives/tools/pack"     # pack CLI
 
 # --- Media ---
