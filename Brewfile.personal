@@ -14,6 +14,7 @@ if OS.mac?
   cask "whatsapp"                        # messaging
 
   # --- Media ---
+  cask "calibre"                         # ebook manager
   mas "Reeder", id: 6475002485           # RSS reader
 
   # --- Additional personal tools ---

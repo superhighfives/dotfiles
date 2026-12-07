@@ -61,6 +61,7 @@ if OS.mac?
   # --- Casks (macOS Applications) ---
   cask "1password"                     # password manager
   cask "caffeine"                      # prevent mac from sleeping
+  cask "discord"                       # chat and communities
   cask "figma"                         # design tool
   cask "gcloud-cli"                    # Google Cloud SDK CLI
   cask "ghostty"                       # terminal emulator

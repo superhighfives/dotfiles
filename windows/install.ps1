@@ -32,25 +32,19 @@ $CoreApps = @(
   'AprilNEA.OpenLogi|winget'            # instead of Logi Options+
   'Discord.Discord|winget'
   'Figma.Figma|winget'
-  'GitHub.GitHubDesktop|winget'
   'Google.Chrome|winget'
   'Google.CloudSDK|winget'
   'Microsoft.PowerToys|winget'          # launcher (Command Palette), window tools
   'Microsoft.WindowsTerminal|winget'    # terminal (Ghostty has no Windows build)
   'Obsidian.Obsidian|winget'
-  'Postman.Postman|winget'
   '9PFXXSHC64H3|msstore'                # Raycast
   'ZedIndustries.Zed|winget'
 )
 
 $PersonalApps = @(
   'Anthropic.Claude|winget'
-  '9PLM9XGG6VKS|msstore'                # ChatGPT (OpenAI)
-  'Ollama.Ollama|winget'
   '9NKSQGP7F2NH|msstore'                # WhatsApp
   'calibre.calibre|winget'
-  'Plex.Plex|winget'
-  'PrivateInternetAccess.PrivateInternetAccess|winget'
   'Fork.Fork|winget'
   'Tailscale.Tailscale|winget'
   'Cyanfish.NAPS2|winget'
