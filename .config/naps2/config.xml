@@ -79,18 +79,6 @@
       <Maximized>false</Maximized>
     </FormState>
     <FormState>
-      <Name>EditProfileForm</Name>
-      <Location>
-        <X>0</X>
-        <Y>0</Y>
-      </Location>
-      <Size>
-        <Width>346</Width>
-        <Height>408</Height>
-      </Size>
-      <Maximized>false</Maximized>
-    </FormState>
-    <FormState>
       <Name>RotateForm</Name>
       <Location>
         <X>0</X>
@@ -139,14 +127,14 @@
       <Maximized>false</Maximized>
     </FormState>
     <FormState>
-      <Name>BatchScanForm</Name>
+      <Name>EditProfileForm</Name>
       <Location>
-        <X>703</X>
-        <Y>316</Y>
+        <X>0</X>
+        <Y>0</Y>
       </Location>
       <Size>
-        <Width>392</Width>
-        <Height>443</Height>
+        <Width>346</Width>
+        <Height>408</Height>
       </Size>
       <Maximized>false</Maximized>
     </FormState>
@@ -159,6 +147,18 @@
       <Size>
         <Width>0</Width>
         <Height>0</Height>
+      </Size>
+      <Maximized>false</Maximized>
+    </FormState>
+    <FormState>
+      <Name>BatchScanForm</Name>
+      <Location>
+        <X>703</X>
+        <Y>316</Y>
+      </Location>
+      <Size>
+        <Width>392</Width>
+        <Height>443</Height>
       </Size>
       <Maximized>false</Maximized>
     </FormState>
