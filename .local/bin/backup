@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# backup: mount, search, browse, and preview rclone backup remotes.
+# backup: mount, search, browse, preview, and push rclone backup remotes.
 #
 # A short name such as "brightly" means the crypt remote "b2-storage-brightly:".
 # A name that contains a colon (for example "r2:bucket") is used as-is.
@@ -9,6 +9,12 @@ MOUNT_ROOT="$HOME/.mount"
 STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/backup"
 INDEX_MAX_AGE_MINUTES=1440
 PREVIEW_BYTES=262144
+# Files that macOS puts on drives. They do not belong in the backup.
+SYNC_EXCLUDES=(
+  --exclude .DS_Store --exclude '._*'
+  --exclude '/.Spotlight-V100/**' --exclude '/.fseventsd/**' --exclude '/.Trashes/**'
+  --exclude '/.TemporaryItems/**' --exclude '/.DocumentRevisions-V100/**'
+)
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 usage() {
@@ -22,6 +28,7 @@ Usage: backup <command> [name]
   browse <name>      Browse the mount with yazi (mounts first if needed)
   find <name> [q]    Fuzzy search all files, with a preview pane
   refresh <name>     Rebuild the search index and the mount's directory cache
+  push <name>        Sync the drive /Volumes/<Name> to the remote, after a preview
 
 Names: "brightly" means b2-storage-brightly:. Use "remote:path" for other remotes.
 
@@ -130,6 +137,41 @@ cmd_refresh() {
   fi
 }
 
+cmd_push() {
+  local name=$1 drive remote plan adds changes deletes answer
+  [[ $name != *:* ]] || die "push needs a short name, such as brightly"
+  # brightly -> /Volumes/Brightly
+  drive="/Volumes/$(echo "${name:0:1}" | tr '[:lower:]' '[:upper:]')${name:1}"
+  remote=$(remote_of "$name")
+  [[ -d $drive ]] || die "drive is not connected: $drive"
+  mkdir -p "$STATE_DIR"
+  plan="$STATE_DIR/$(slug_of "$name").plan"
+
+  echo "Comparing $drive with $remote..."
+  rclone sync --dry-run --fast-list --log-level ERROR "${SYNC_EXCLUDES[@]}" \
+    --combined "$plan" "$drive" "$remote"
+  adds=$(grep -c '^+ ' "$plan" || true)
+  changes=$(grep -c '^\* ' "$plan" || true)
+  deletes=$(grep -c '^- ' "$plan" || true)
+  if ((adds + changes + deletes == 0)); then
+    echo "The backup is up to date."
+    return
+  fi
+  echo "New: $adds  Changed: $changes  Deleted: $deletes  (full list: $plan)"
+  if ((deletes > 0)); then
+    echo "Files to delete from the backup:"
+    grep '^- ' "$plan" | head -20 | sed 's/^- /  /'
+    ((deletes <= 20)) || echo "  ...and $((deletes - 20)) more"
+  fi
+  read -r -p "Sync $drive to $remote? [y/N] " answer
+  [[ $answer == [yY] ]] || { echo "Cancelled."; return; }
+
+  # --max-delete stops the sync if it would delete more than the preview showed.
+  rclone sync -P --fast-list --transfers 8 "${SYNC_EXCLUDES[@]}" \
+    --max-delete "$deletes" "$drive" "$remote"
+  cmd_refresh "$name"
+}
+
 cmd_find() {
   local name=$1 query=${2:-} index self n
   index=$(index_of "$name")
@@ -231,7 +273,7 @@ cmd=${1:-}
 [[ $# -gt 0 ]] && shift
 case $cmd in
   status) cmd_status ;;
-  mount | unmount | open | browse | find | refresh | _preview | _action)
+  mount | unmount | open | browse | find | refresh | push | _preview | _action)
     [[ $# -ge 1 ]] || { usage >&2; exit 1; }
     case $cmd in
       mount) cmd_mount "$1" ;;
@@ -243,6 +285,7 @@ case $cmd in
         ;;
       find) cmd_find "$@" ;;
       refresh) cmd_refresh "$1" ;;
+      push) cmd_push "$1" ;;
       _preview) cmd_preview "$@" ;;
       _action) cmd_action "$@" ;;
     esac
