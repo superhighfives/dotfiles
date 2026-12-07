@@ -89,6 +89,46 @@ function Install-Hex {
   }
 }
 
+# Geist Mono (Zed's buffer font) isn't on winget, so take the static TTFs
+# from Vercel's latest GitHub release. Installed per-user, like double-clicking
+# a font and choosing Install: copy into the user font folder and register it
+# under HKCU. No admin needed.
+function Install-GeistMono {
+  $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
+  $regKey = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+  if (Test-Path (Join-Path $fontDir 'GeistMono-Regular.ttf')) {
+    Write-Ok 'Geist Mono already installed'
+    return
+  }
+  Write-Info 'Installing Geist Mono...'
+  $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "geist-font-$([guid]::NewGuid())"
+  try {
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $release = Invoke-RestMethod 'https://api.github.com/repos/vercel/geist-font/releases/latest' -UseBasicParsing
+    $asset = $release.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1
+    if (-not $asset) { throw "no zip in release $($release.tag_name)" }
+    $zip = Join-Path $tmp 'geist-font.zip'
+    Invoke-WebRequest $asset.browser_download_url -OutFile $zip -UseBasicParsing
+    Expand-Archive -LiteralPath $zip -DestinationPath $tmp
+    # Static weights only: the zip also has variable fonts in a sibling folder.
+    $fonts = @(Get-ChildItem -Path $tmp -Recurse -Filter 'GeistMono-*.ttf' |
+      Where-Object { $_.Directory.Name -eq 'ttf' })
+    if ($fonts.Count -eq 0) { throw 'no Geist Mono TTFs in the zip' }
+    New-Item -ItemType Directory -Force -Path $fontDir | Out-Null
+    if (-not (Test-Path $regKey)) { New-Item -Path $regKey -Force | Out-Null }
+    foreach ($font in $fonts) {
+      $dest = Join-Path $fontDir $font.Name
+      Copy-Item -LiteralPath $font.FullName -Destination $dest -Force
+      New-ItemProperty -Path $regKey -Name "$($font.BaseName) (TrueType)" -Value $dest -PropertyType String -Force | Out-Null
+    }
+    Write-Ok "Geist Mono $($release.tag_name) installed ($($fonts.Count) fonts) - restart open apps to use it"
+  } catch {
+    Write-Fail "Geist Mono failed ($($_.Exception.Message)) - skipping"
+  } finally {
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+
 # OpenLogi and Logi Options+ both need exclusive HID++ access to the receiver,
 # so only one of them can work. Offer to remove Options+ and the older Logi
 # Options. No --source: Logitech's own installer also registers these IDs.
@@ -121,6 +161,7 @@ if ($SkipApps) {
   $CoreApps | ForEach-Object { Install-App $_ }
   Remove-LogiOptions
   Install-Hex
+  Install-GeistMono
 
   if ($SkipPersonal) {
     Write-Info 'Skipping personal apps (-SkipPersonal)'
@@ -193,8 +234,6 @@ Write-Host @"
 All done.
 
 Manual steps remaining:
-  1. Geist Mono (Zed's buffer font) isn't on winget - install it from
-     https://github.com/vercel/geist-font/releases
-  2. Set Windows Terminal's default profile to your WSL distro.
+  1. Set Windows Terminal's default profile to your WSL distro.
 
 "@
