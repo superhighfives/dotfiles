@@ -24,15 +24,15 @@ On Windows the dev environment lives in WSL, and native apps are installed separ
    printf '[user]\ndefault=<name>\n' >> /etc/wsl.conf
    ```
 2. **Inside WSL**, run the Quick Start above. Clone into the Linux home (`~/Development`), not `/mnt/c/...`. Filesystem access across the Windows boundary is far slower.
-3. **From PowerShell**, install the Windows apps, offer to remove Logi Options+ (it blocks OpenLogi), and restore the app settings listed in `windows/settings.psd1`:
+3. **Still in WSL**, open a new terminal and run `winsetup`. It starts Windows PowerShell (not as admin) to run `windows/install.ps1`, which installs the Windows apps, offers to remove Logi Options+ (it blocks OpenLogi), and restores the app settings listed in `windows/settings.psd1`. Its questions appear in your terminal; winget's UAC prompts pop up on Windows. Pass install flags through, e.g. `winsetup install -SkipPersonal` to skip personal apps. To run it from PowerShell instead:
    ```powershell
    powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu-24.04\home\<name>\Development\dotfiles\windows\install.ps1
    ```
-   Pass `-SkipPersonal` to skip personal apps. Settings are copied, not linked, so they move in two directions:
-   - **Repo to Windows:** run `windows\settings.ps1 restore` (or `install.ps1` again). It backs up each file it replaces.
-   - **Windows to repo:** run `windows\settings.ps1 capture` after you change settings on Windows, then review and commit from WSL. It skips any file that looks like it holds a secret.
+   Settings are copied, not linked, so they move in two directions:
+   - **Repo to Windows:** run `winsetup restore` (or `winsetup` again). It backs up each file it replaces.
+   - **Windows to repo:** run `winsetup capture` after you change settings on Windows, then review and commit. It skips any file that looks like it holds a secret.
 
-   To back up another app, add an entry to `windows/settings.psd1`. Entries with `Mode = 'Seed'` (OpenLogi) are copied to Windows only when missing and never captured, because the app writes machine-specific state into the file.
+   To back up another app, add an entry to `windows/settings.psd1`. Use `Exclude` to leave out files that hold machine state rather than settings (update checks, first-run flags, window positions). Entries with `Mode = 'Seed'` (OpenLogi) are copied to Windows only when missing and never captured, because the app writes machine-specific state into the file.
 
 What differs on Linux/WSL: if Docker is installed, `install.sh` adds you to the `docker` group; Brewfile casks and `mas` entries are wrapped in `if OS.mac?` and skipped; Keychain SSH setup and Raycast import are macOS-only; git uses `osxkeychain` as its credential helper on macOS; on Linux, `install.sh` generates `~/.gitconfig.linux.local`, which swaps it for `gh auth git-credential`.
 
@@ -114,6 +114,7 @@ The install script handles everything in order:
 | `.config/opencode/agents/` | Read-only specialist subagents (reviewer, oracle, planner, security, …) |
 | `Library/Application Support/hex/settings.json` | Hex voice dictation settings |
 | `.local/bin/backup` | Mount, search, browse, and preview rclone backup remotes (`backup --help`) |
+| `.local/bin/winsetup` | WSL only: runs `windows/install.ps1` (`winsetup`) or `windows/settings.ps1` (`winsetup capture`, `winsetup restore`) in Windows PowerShell |
 
 ### CLI Tools (via Brewfile)
 

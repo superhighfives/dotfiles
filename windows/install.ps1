@@ -6,7 +6,8 @@
 # casks) and app settings, which Windows apps keep in their own folders
 # rather than ~/.config (see settings.psd1).
 #
-# Usage (from PowerShell, no admin needed - winget prompts for UAC per app):
+# Usage, from WSL: winsetup [install] [-SkipPersonal]. Or from PowerShell
+# (no admin needed - winget prompts for UAC per app):
 #   powershell -ExecutionPolicy Bypass -File windows\install.ps1 [-SkipPersonal]
 #
 # Safe to run repeatedly: installed apps are skipped, and existing app

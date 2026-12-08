@@ -959,12 +959,11 @@ ${yellow}Manual steps remaining:${reset}
 EOF
 
 if [[ "${IS_WSL}" == true ]]; then
-  win_script="$(wslpath -w "${DOTFILES_DIR}/windows/install.ps1" 2>/dev/null || echo "${DOTFILES_DIR}/windows/install.ps1")"
   cat <<EOF
-${yellow}WSL:${reset} for the native Windows apps (1Password, Zed, browsers, …), run this
-from PowerShell on the Windows side:
+${yellow}WSL:${reset} for the native Windows apps (1Password, Zed, browsers, …) and their
+settings, run this in a new terminal (it starts PowerShell on the Windows side):
 
-  powershell -ExecutionPolicy Bypass -File "${win_script}"
+  winsetup
 
 EOF
 fi

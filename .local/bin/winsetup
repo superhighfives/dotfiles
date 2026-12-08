@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run the Windows half of these dotfiles from a WSL terminal, so you never
+# type the \\wsl.localhost\... path into PowerShell.
+#
+#   winsetup                  install Windows apps and restore app settings
+#   winsetup install [args]   same, with install.ps1 flags (e.g. -SkipPersonal)
+#   winsetup capture          copy Windows app settings into the repo
+#   winsetup restore          copy repo app settings onto Windows
+#
+# It starts Windows PowerShell (not as admin) in this terminal, so install.ps1's
+# questions show up here and winget's UAC prompts pop up on Windows as usual.
+set -euo pipefail
+
+usage() { sed -n '2,11s/^# \{0,1\}//p' "$0"; }
+
+if ! command -v powershell.exe >/dev/null 2>&1 || ! command -v wslpath >/dev/null 2>&1; then
+  echo "winsetup: needs WSL (powershell.exe and wslpath not found)" >&2
+  exit 1
+fi
+
+# This file is stowed into ~/.local/bin as a link; the repo is two levels up.
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+
+action="${1:-install}"
+[[ $# -gt 0 ]] && shift
+case "${action}" in
+  install)         script=install.ps1;  args=("$@") ;;
+  capture|restore) script=settings.ps1; args=("${action}" "$@") ;;
+  -h|--help|help)  usage; exit 0 ;;
+  *)               usage >&2; exit 1 ;;
+esac
+
+# Start PowerShell from a Windows folder: a WSL working directory becomes a
+# UNC path, which some Windows tools refuse to run from.
+cd /mnt/c 2>/dev/null || true
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass \
+  -File "$(wslpath -w "${repo}/windows/${script}")" "${args[@]}"

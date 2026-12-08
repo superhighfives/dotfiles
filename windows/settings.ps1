@@ -1,6 +1,7 @@
 # Restore or capture the Windows app settings listed in windows\settings.psd1.
 #
-# Usage (from PowerShell, no admin needed):
+# Usage, from WSL: winsetup restore / winsetup capture. Or from PowerShell
+# (no admin needed):
 #   powershell -ExecutionPolicy Bypass -File windows\settings.ps1 restore
 #   powershell -ExecutionPolicy Bypass -File windows\settings.ps1 capture
 #
