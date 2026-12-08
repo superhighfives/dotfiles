@@ -32,7 +32,7 @@ const POLL_MS = 3000
 // so every tile is repainted on this interval.
 const REPAINT_MS = 30000
 // A finished turn shows as "done" for this long, then as "idle".
-const DONE_FADE_MS = 30 * 60 * 1000
+const DONE_FADE_MS = 60 * 1000
 
 const STATES = {
   working: { bg: '#1f6feb', fg: '#ffffff', label: 'working' },
