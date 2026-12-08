@@ -43,8 +43,10 @@ function Get-FilePairs($app) {
   $root = (Get-Item -LiteralPath $root).FullName
   foreach ($file in Get-ChildItem -Path $root -Recurse -File -Include $app.Include) {
     $rel = $file.FullName.Substring($root.Length).TrimStart('\', '/')
-    $folders = @($rel -split '[\\/]' | Select-Object -SkipLast 1)
-    if ($app.Exclude | Where-Object { $folders -contains $_ }) { continue }
+    # Exclude patterns (wildcards allowed) match any folder or the file name.
+    $parts = @($rel -split '[\\/]')
+    $skip = foreach ($pattern in $app.Exclude) { $parts | Where-Object { $_ -like $pattern } }
+    if ($skip) { continue }
     [pscustomobject]@{ Repo = Join-Path $repo $rel; Windows = Join-Path $win $rel }
   }
 }

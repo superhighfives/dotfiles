@@ -234,7 +234,4 @@ Write-Host @"
 
 All done.
 
-Manual steps remaining:
-  1. Set Windows Terminal's default profile to your WSL distro.
-
 "@
