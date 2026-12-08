@@ -270,6 +270,10 @@ if [[ -d "${DOTFILES_DIR}/.githooks" ]]; then
   print_success "Git hooks enabled (.githooks)"
 fi
 
+# Commit to this public repo as the personal address, even on a machine whose
+# ~/.gitconfig.local sets a work email for every other repo.
+git -C "${DOTFILES_DIR}" config user.email hi@charliegleason.com
+
 # --- Refresh Homebrew (--upgrade only) ---
 # Upgrades every installed formula and cask, so it is slow on a re-run. A cask
 # upgrade removes the old app and moves the new one in. Skip casks marked
