@@ -204,7 +204,38 @@
       "Bash(nmap *)",
       "Bash(rm *)"
     ],
-    "additionalDirectories": ["~/repos/**", "/tmp/**", "/private/tmp/**"]
+    "additionalDirectories": [
+      "~/repos/**",
+      "/tmp/**",
+      "/private/tmp/**"
+    ]
+  },
+  "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "swift-lsp@claude-plugins-official": true,
+    "stripe@claude-plugins-official": true,
+    "rotta@rotta": true
+  },
+  "extraKnownMarketplaces": {
+    "rotta": {
+      "source": {
+        "source": "github",
+        "repo": "michaeldwan/rotta"
+      }
+    }
   },
   "spinnerVerbs": {
     "mode": "append",
@@ -234,26 +265,8 @@
       "Spawning the Workflows"
     ]
   },
-  "enabledPlugins": {
-    "swift-lsp@claude-plugins-official": true,
-    "stripe@claude-plugins-official": true
-  },
   "alwaysThinkingEnabled": true,
   "effortLevel": "medium",
   "tui": "fullscreen",
-  "model": "opus",
-  "theme": "dark",
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  }
+  "theme": "dark"
 }
