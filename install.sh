@@ -412,6 +412,20 @@ print_step "Setting up SSH"
 mkdir -p "${HOME}/.ssh"
 chmod 700 "${HOME}/.ssh"
 
+# WSL can use 1Password for Windows' SSH agent instead of a local ssh-agent
+# (see below). These stay empty/false everywhere else.
+USE_1PASSWORD_SSH=false
+WIN_SSH_DIR="/mnt/c/Windows/System32/OpenSSH"
+OP_SSH_SIGN=""
+# Print a Windows environment variable (e.g. LOCALAPPDATA) as a WSL path.
+# cmd.exe runs from /mnt/c: from a WSL folder it warns about UNC paths.
+win_path() {
+  local p
+  p="$(cd /mnt/c && cmd.exe /c "echo %$1%" 2>/dev/null | tr -d '\r')" || return 1
+  [[ -n "${p}" && "${p}" != "%$1%" ]] || return 1
+  wslpath -u "${p}" 2>/dev/null
+}
+
 # Later steps clone over SSH non-interactively (e.g. the skills installer),
 # and on a fresh machine github.com isn't in known_hosts yet, so ssh fails
 # with "Host key verification failed". Pin GitHub's published ed25519 key
@@ -519,35 +533,74 @@ EOF
     print_success "ssh-agent SSH config already present"
   fi
 
-  # Load the key into the agent now, while the terminal can still show the
-  # passphrase prompt. Later steps clone private repos over SSH behind a
-  # spinner (the skills installer), which hides the prompt, so the clone
-  # hangs until it times out. Reuses .zshrc's fixed agent socket, so the key
-  # stays loaded for every shell until WSL or the machine restarts.
-  # ssh-add -l exits 1 for an empty agent and 2 for no agent; `|| rc=$?`
-  # keeps set -e from aborting on either.
   key_fp="$(ssh-keygen -lf "${HOME}/.ssh/id_ed25519.pub" 2>/dev/null | awk '{print $2}')" || key_fp=""
-  rc=0; ssh-add -l >/dev/null 2>&1 || rc=$?
-  if [[ ${rc} == 2 ]]; then
-    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-${HOME}/.ssh}/ssh-agent.sock"
-    rc=0; ssh-add -l >/dev/null 2>&1 || rc=$?
-    if [[ ${rc} == 2 ]]; then
-      rm -f "${SSH_AUTH_SOCK}"
-      eval "$(ssh-agent -a "${SSH_AUTH_SOCK}")" >/dev/null
+
+  # On WSL, 1Password for Windows can serve the key instead. Its SSH agent
+  # unlocks with 1Password (or Windows Hello), so there's no passphrase to
+  # type after a restart. WSL reaches it through Windows' own ssh.exe (not Git
+  # for Windows' one) and signs commits with 1Password's op-ssh-sign-wsl.exe;
+  # the git settings for both are written below. Used only once the key is in
+  # 1Password and Settings > Developer > "Use the SSH agent" is on. Until
+  # then, the local ssh-agent setup applies.
+  if [[ "${IS_WSL}" == true && -n "${key_fp}" && -x "${WIN_SSH_DIR}/ssh-add.exe" ]]; then
+    win_appdata="$(win_path LOCALAPPDATA)" || win_appdata=""
+    # Store installs put it on the WindowsApps path; the direct installer
+    # puts it in the app folder.
+    for candidate in "${win_appdata}/Microsoft/WindowsApps/op-ssh-sign-wsl.exe" \
+                     "${win_appdata}/1Password/app/8/op-ssh-sign-wsl.exe"; do
+      if [[ -n "${win_appdata}" && -e "${candidate}" ]]; then
+        OP_SSH_SIGN="${candidate}"
+        break
+      fi
+    done
+    if [[ -n "${OP_SSH_SIGN}" ]]; then
+      op_keys="$("${WIN_SSH_DIR}/ssh-add.exe" -l 2>/dev/null | tr -d '\r')" || op_keys=""
+      if grep -qF "${key_fp}" <<<"${op_keys}"; then
+        USE_1PASSWORD_SSH=true
+      fi
     fi
   fi
-  loaded_keys="$(ssh-add -l 2>/dev/null)" || loaded_keys=""
-  if [[ -n "${key_fp}" ]] && grep -qF "${key_fp}" <<<"${loaded_keys}"; then
-    print_success "SSH key already loaded in ssh-agent"
-  elif [[ "${INTERACTIVE}" == true ]]; then
-    print_info "Loading SSH key into ssh-agent (enter its passphrase)..."
-    if ssh-add "${HOME}/.ssh/id_ed25519"; then
-      print_success "SSH key loaded in ssh-agent"
-    else
-      print_error "SSH key not loaded - private skill repos may fail to clone. Run ssh-add, then re-run install.sh"
+
+  if [[ "${USE_1PASSWORD_SSH}" == true ]]; then
+    print_success "SSH key served by 1Password's SSH agent (no passphrase needed)"
+    # Windows' ssh.exe reads the Windows known_hosts, not WSL's, so pin
+    # GitHub's key there too, or the skill clones below fail host key checks.
+    win_home="$(win_path USERPROFILE)" || win_home=""
+    if [[ -n "${win_home}" ]] && ! ssh-keygen -F github.com -f "${win_home}/.ssh/known_hosts" >/dev/null 2>&1; then
+      mkdir -p "${win_home}/.ssh"
+      echo "${GITHUB_HOST_KEY}" >> "${win_home}/.ssh/known_hosts"
+      print_success "Added github.com to the Windows known_hosts"
     fi
   else
-    print_info "SSH key not in ssh-agent (non-interactive) - private skill repos may fail to clone"
+    # Load the key into the agent now, while the terminal can still show the
+    # passphrase prompt. Later steps clone private repos over SSH behind a
+    # spinner (the skills installer), which hides the prompt, so the clone
+    # hangs until it times out. Reuses .zshrc's fixed agent socket, so the key
+    # stays loaded for every shell until WSL or the machine restarts.
+    # ssh-add -l exits 1 for an empty agent and 2 for no agent; `|| rc=$?`
+    # keeps set -e from aborting on either.
+    rc=0; ssh-add -l >/dev/null 2>&1 || rc=$?
+    if [[ ${rc} == 2 ]]; then
+      export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-${HOME}/.ssh}/ssh-agent.sock"
+      rc=0; ssh-add -l >/dev/null 2>&1 || rc=$?
+      if [[ ${rc} == 2 ]]; then
+        rm -f "${SSH_AUTH_SOCK}"
+        eval "$(ssh-agent -a "${SSH_AUTH_SOCK}")" >/dev/null
+      fi
+    fi
+    loaded_keys="$(ssh-add -l 2>/dev/null)" || loaded_keys=""
+    if [[ -n "${key_fp}" ]] && grep -qF "${key_fp}" <<<"${loaded_keys}"; then
+      print_success "SSH key already loaded in ssh-agent"
+    elif [[ "${INTERACTIVE}" == true ]]; then
+      print_info "Loading SSH key into ssh-agent (enter its passphrase)..."
+      if ssh-add "${HOME}/.ssh/id_ed25519"; then
+        print_success "SSH key loaded in ssh-agent"
+      else
+        print_error "SSH key not loaded - private skill repos may fail to clone. Run ssh-add, then re-run install.sh"
+      fi
+    else
+      print_info "SSH key not in ssh-agent (non-interactive) - private skill repos may fail to clone"
+    fi
   fi
 fi
 
@@ -583,6 +636,15 @@ if [[ "${IS_MAC}" != true ]]; then
 	helper =
 	helper = !gh auth git-credential
 EOF
+  if [[ "${USE_1PASSWORD_SSH}" == true ]]; then
+    cat >> "${GIT_LINUX_CONFIG}" <<EOF
+# WSL: git over SSH and commit signing use 1Password for Windows' SSH agent.
+[core]
+	sshCommand = ${WIN_SSH_DIR}/ssh.exe
+[gpg "ssh"]
+	program = ${OP_SSH_SIGN}
+EOF
+  fi
   rm -f "${HOME}/.gitconfig.platform.local"  # replaced by .gitconfig.linux.local
   print_success "Wrote ${GIT_LINUX_CONFIG}"
 fi
