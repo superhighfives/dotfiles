@@ -2,8 +2,7 @@
 //
 // Writes $XDG_STATE_HOME/agentpad/opencode/<session id>.json with
 // { state, at }. `agentpad install` links this file into the OpenCode plugins
-// directory. The event names are the OpenCode v2 names that the cmux session
-// plugin in this repo also uses.
+// directory. The event names are OpenCode v2 event names.
 
 import fs from "node:fs/promises";
 import os from "node:os";
