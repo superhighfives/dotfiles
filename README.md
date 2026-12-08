@@ -113,7 +113,7 @@ The install script handles everything in order:
 | `INSTRUCTIONS.md` | Global agent rules, stowed to `~/INSTRUCTIONS.md`. OpenCode loads it through `instructions` in `opencode.jsonc`; Claude Code imports it from `~/.claude/CLAUDE.md`, which `install.sh` creates |
 | `.config/opencode/agents/` | Read-only specialist subagents (reviewer, oracle, planner, security, …) |
 | `Library/Application Support/hex/settings.json` | Hex voice dictation settings |
-| `.local/bin/backup` | Mount, search, browse, and preview rclone backup remotes (`backup --help`) |
+| `.local/bin/backup` | Mount, search, browse, preview, and push rclone backup remotes (see [rclone](#2-rclone-optional)) |
 | `.local/bin/winsetup` | WSL only: runs `windows/install.ps1` (`winsetup`) or `windows/settings.ps1` (`winsetup capture`, `winsetup restore`) in Windows PowerShell |
 
 ### CLI Tools (via Brewfile)
@@ -259,6 +259,21 @@ gh auth login
 ### 2. rclone (optional)
 
 Store the entire `rclone.conf` as a secure note or document in 1Password. On the new machine, pull it out and drop it into `~/.config/rclone/`. Since 1Password is already in the Brewfile, this is the easiest path. Alternatively, run `rclone config` to set up remotes fresh.
+
+Then use `backup` to work with the remotes. A short name such as `brightly` means the remote `b2-storage-brightly:`. Run `backup --help` for all commands and keys.
+
+```sh
+backup find brightly          # fuzzy search all files, with a preview pane (no mount needed)
+backup browse brightly        # browse with yazi (mounts first if needed)
+backup open brightly          # open in Finder (mounts first if needed)
+backup mount brightly         # mount at ~/.mount/brightly (alias: mount-brightly)
+backup unmount brightly       # wait for uploads, then unmount
+backup push brightly          # sync /Volumes/Brightly to the remote, after a preview and a y/N prompt
+backup refresh brightly       # rebuild the search index after changes made elsewhere
+backup status                 # mounts and index age
+```
+
+The search index rebuilds itself when it is older than a day. `push` stops if the sync would delete more files than the preview showed.
 
 ### 3. Raycast
 
