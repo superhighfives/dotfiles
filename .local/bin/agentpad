@@ -1,0 +1,5 @@
+#!/bin/sh
+# agentpad: show running coding agents on an MX Creative Keypad.
+# The code lives in .local/share/agentpad; run `agentpad --help`.
+self="$(realpath "$0")"
+exec node "$(dirname "$self")/../share/agentpad/agentpad.mjs" "$@"

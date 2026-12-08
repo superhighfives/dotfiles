@@ -109,6 +109,7 @@ Library/Application Support/Windsurf/
 # But keep the tracked .local/ directory (XDG-style local binaries)
 !.local/
 !.local/**
+.local/share/agentpad/node_modules/
 
 # Internal docs (specs, plans, scratch)
 docs/

@@ -114,6 +114,7 @@ The install script handles everything in order:
 | `.config/opencode/agents/` | Read-only specialist subagents (reviewer, oracle, planner, security, …) |
 | `Library/Application Support/hex/settings.json` | Hex voice dictation settings |
 | `.local/bin/backup` | Mount, search, browse, preview, and push rclone backup remotes (see [rclone](#2-rclone-optional)) |
+| `.local/bin/agentpad` | Show each coding agent running in tmux as a styled key on an MX Creative Keypad. Tap a key to focus the agent, hold it to send "continue". Run `agentpad install` once; OpenLogi leaves the keypad alone (`enabled = false`) |
 | `.local/bin/winsetup` | WSL only: runs `windows/install.ps1` (`winsetup`) or `windows/settings.ps1` (`winsetup capture`, `winsetup restore`) in Windows PowerShell |
 
 ### CLI Tools (via Brewfile)

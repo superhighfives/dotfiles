@@ -1,0 +1,13 @@
+{
+  "name": "agentpad",
+  "private": true,
+  "type": "module",
+  "description": "Show running coding agents on an MX Creative Keypad, one styled key each",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@logitech-mx-creative-console/node": "0.4.0",
+    "@napi-rs/canvas": "1.2.1"
+  }
+}

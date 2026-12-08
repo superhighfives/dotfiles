@@ -221,6 +221,92 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c '[ -x \"$HOME/.local/bin/agentpad\" ] && \"$HOME/.local/bin/agentpad\" hook claude >/dev/null 2>&1; true'",
+            "async": true
+          }
+        ]
       }
     ]
   },

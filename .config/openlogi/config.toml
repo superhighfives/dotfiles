@@ -355,3 +355,6 @@ disable_keys = false
 onboard_profiles = false
 button_spy = false
 sidetone = false
+
+[devices."serial:2636mtx01z68"]
+enabled = false
