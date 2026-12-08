@@ -26,6 +26,10 @@ brew "starship"                      # shell prompt (config in .config/starship.
 brew "stow"                          # symlinks dotfiles into ~
 brew "tmux"                          # terminal multiplexer
 brew "yazi"                          # terminal file manager (used by `backup browse`)
+brew "ffmpeg"                        # video thumbnails in yazi
+brew "imagemagick"                   # PSD, HEIC, and font previews in yazi
+brew "poppler"                       # PDF previews in yazi (pdftoppm)
+brew "sevenzip"                      # archive previews in yazi (7zz)
 brew "zoxide"                        # smart cd replacement (z/zi)
 brew "zsh-autosuggestions"           # suggests commands from history as you type
 brew "zsh-syntax-highlighting"       # colors commands as you type
