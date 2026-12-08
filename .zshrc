@@ -122,6 +122,14 @@ if [[ "$OSTYPE" == linux* ]]; then
   fi
 fi
 
+# WSL with 1Password: install.sh points git at Windows' ssh.exe, which talks
+# to 1Password's SSH agent. Use it for plain ssh too, so nothing asks for the
+# key's passphrase. (Not scp: Windows' scp.exe can't read WSL paths.)
+if [[ "$OSTYPE" == linux* ]] && grep -qs "OpenSSH/ssh.exe" ~/.gitconfig.linux.local; then
+  alias ssh="/mnt/c/Windows/System32/OpenSSH/ssh.exe"
+  alias ssh-add="/mnt/c/Windows/System32/OpenSSH/ssh-add.exe"
+fi
+
 # --- Aliases ---
 command -v bat &>/dev/null && alias cat='bat'
 command -v prettyping &>/dev/null && alias ping='prettyping --nolegend'
