@@ -31,13 +31,16 @@ const POLL_MS = 3000
 // The panel forgets its images on some resets without an error reaching us,
 // so every tile is repainted on this interval.
 const REPAINT_MS = 30000
+// A finished turn shows as "done" for this long, then as "idle".
+const DONE_FADE_MS = 30 * 60 * 1000
 
 const STATES = {
-  working: { bg: '#1f6feb', label: 'working' },
-  waiting: { bg: '#d29922', label: 'needs you' },
-  done: { bg: '#238636', label: 'done' },
-  error: { bg: '#da3633', label: 'error' },
-  idle: { bg: '#30363d', label: 'idle' },
+  working: { bg: '#1f6feb', fg: '#ffffff', label: 'working' },
+  waiting: { bg: '#d29922', fg: '#ffffff', label: 'needs you' },
+  done: { bg: '#238636', fg: '#ffffff', label: 'done' },
+  error: { bg: '#da3633', fg: '#ffffff', label: 'error' },
+  idle: { bg: '#30363d', fg: '#ffffff', label: 'idle' },
+  unknown: { bg: '#0d1117', fg: '#6e7681', label: '?' },
 }
 const KIND_TAG = { opencode: 'OC', claude: 'CC' }
 
@@ -109,12 +112,20 @@ function attachState(agents) {
     const inDir = sessions.filter((session) => session.directory === agent.cwd)
     const session = inDir.find((s) => prefix && s.title?.startsWith(prefix)) ?? (prefix ? null : inDir[0])
     agent.detail = session?.title ?? prefix
-    agent.state = (session && readJson(path.join(STATE_DIR, 'opencode', `${session.id}.json`))?.state) || 'idle'
+    agent.state = stateFrom(session && readJson(path.join(STATE_DIR, 'opencode', `${session.id}.json`)))
   }
   for (const agent of agents.filter((a) => a.kind === 'claude')) {
     agent.detail = agent.title.replace(/^[^\p{L}\p{N}]+/u, '')
-    agent.state = readJson(path.join(STATE_DIR, 'claude', `${agent.tty}.json`))?.state || 'idle'
+    agent.state = stateFrom(readJson(path.join(STATE_DIR, 'claude', `${agent.tty}.json`)))
   }
+}
+
+// No record means agentpad has no data for the agent, which is "unknown",
+// not "idle": a broken hook or plugin then shows as "?" instead of gray.
+function stateFrom(record) {
+  if (!record?.state || !STATES[record.state]) return 'unknown'
+  if (record.state === 'done' && Date.now() - record.at > DONE_FADE_MS) return 'idle'
+  return record.state
 }
 
 // --- Actions ---------------------------------------------------------------
@@ -167,8 +178,8 @@ async function renderTile(agent, { pressed = false, flash = false, page = '' } =
   canvasModule ??= await import('@napi-rs/canvas')
   const canvas = canvasModule.createCanvas(TILE, TILE)
   const ctx = canvas.getContext('2d')
-  const style = STATES[agent.state] ?? STATES.idle
-  const fg = pressed ? '#0d1117' : '#ffffff'
+  const style = STATES[agent.state] ?? STATES.unknown
+  const fg = pressed ? '#0d1117' : style.fg
   ctx.fillStyle = pressed ? '#ffffff' : style.bg
   ctx.fillRect(0, 0, TILE, TILE)
   ctx.fillStyle = fg

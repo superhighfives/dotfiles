@@ -17,6 +17,7 @@ const STATE_DIR = path.join(
 );
 
 const STATE_BY_EVENT = {
+  "session.created": "idle",
   "session.execution.started": "working",
   "permission.replied": "working",
   "form.replied": "working",
