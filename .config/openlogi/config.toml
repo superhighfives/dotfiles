@@ -1,5 +1,5 @@
 schema_version = 11
-selected_device = "serial:2517ce208hp8"
+selected_device = "serial:2636mtx01z68"
 
 [app_settings]
 launch_at_login = true
@@ -31,6 +31,28 @@ glide_ms = 400
 repeat_boost = 135
 
 [devices]
+
+[flow]
+enabled = false
+require_modifier = false
+
+[[flow.devices]]
+key = "serial:2636mtx01z68"
+
+[flow.devices.peer_channels]
+self = 1
+
+[[flow.devices]]
+key = "serial:2507zeqaukd8"
+
+[flow.devices.peer_channels]
+self = 1
+
+[[flow.devices]]
+key = "serial:2517ce208hp8"
+
+[flow.devices.peer_channels]
+self = 1
 
 [devices."serial:2507zeqaukd8".identity]
 display_name = "MX Master 3S"
