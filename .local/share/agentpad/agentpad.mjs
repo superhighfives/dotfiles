@@ -33,6 +33,8 @@ const POLL_MS = 3000
 const REPAINT_MS = 30000
 // A finished turn shows as "done" for this long, then as "idle".
 const DONE_FADE_MS = 60 * 1000
+// The keypad library's error when the panel rejects images for a second.
+const BUSY_ERROR = 'Device was too busy to accept the image'
 
 const STATES = {
   working: { bg: '#1f6feb', fg: '#ffffff', label: 'working' },
@@ -250,6 +252,10 @@ function wrap(ctx, text, width, maxLines) {
 // --- Daemon ----------------------------------------------------------------
 
 async function daemon() {
+  for (const level of ['log', 'error']) {
+    const write = console[level]
+    console[level] = (...args) => write(new Date().toISOString(), ...args)
+  }
   const { listMXCreativeConsoleDevices, openMxCreativeConsole } = await import('@logitech-mx-creative-console/node')
   let device = null
   let agents = new Map()
@@ -278,8 +284,20 @@ async function daemon() {
   }
 
   // Paints are chained so two passes never interleave writes to one key.
+  // The panel rejects every image while it is powered down (as in dark wake),
+  // so a busy streak is logged once at its start and once at its end.
+  let busyPaints = 0
   function paint(force = false) {
-    painting = painting.then(() => paintNow(force)).catch((err) => console.error('paint failed:', err))
+    painting = painting.then(() => paintNow(force)).then(
+      () => {
+        if (busyPaints) console.log(`keypad accepted paints again after ${busyPaints} busy failures`)
+        busyPaints = 0
+      },
+      (err) => {
+        if (err?.message !== BUSY_ERROR) return console.error('paint failed:', err)
+        if (busyPaints++ === 0) console.error('paint failed: keypad is too busy; retrying each tick')
+      },
+    )
     return painting
   }
 
