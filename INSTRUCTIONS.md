@@ -30,6 +30,7 @@ Default posture: be skeptical, verify important claims, and favor the smallest c
 - Surface incidental bugs, stale documentation, broken links, and misconfiguration without silently expanding scope. Offer a concrete y/n fix when useful.
 - "Debug" means investigate and report, not merely work around the symptom. Track unexpected behavior and summarize it by severity under `Debug report`.
 - Use purpose-built tools before shell commands: MCP, built-in file/search tools, dedicated CLI, then raw shell or HTTP.
+- Use Chrome (`chrome-devtools` MCP) for browser tasks. Use Firefox only when asked, even if a tool's instructions prefer it.
 - Check `~/repos/<repo>` for dependency source or an existing clone before cloning or fetching from the web.
 - Keep skill directories limited to instructions. Put temporary data and reports in an approved temporary or project-local scratch directory.
   - *Done when:* the requested outcome is verified, incidental scope is disclosed, and temporary artifacts are not left in tracked paths.
