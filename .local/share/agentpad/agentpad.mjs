@@ -512,16 +512,29 @@ function install() {
 </plist>
 `,
   )
+  start()
+  console.log(`installed ${LABEL}`)
+  console.log('restart the OpenCode service to load the plugin; Claude Code hooks load from ~/.claude/settings.json')
+}
+
+// Loading the agent starts it now; a loaded agent also starts at each login.
+function start() {
+  if (!fs.existsSync(PLIST)) throw new Error('no launchd agent; run `agentpad install` first')
   const domain = `gui/${process.getuid()}`
   spawnSync('launchctl', ['bootout', `${domain}/${LABEL}`], { stdio: 'ignore' })
   const boot = spawnSync('launchctl', ['bootstrap', domain, PLIST], { stdio: 'inherit' })
   if (boot.status !== 0) throw new Error('launchctl bootstrap failed')
-  console.log(`installed ${LABEL}; logs: ${LOG}`)
-  console.log('restart the OpenCode service to load the plugin; Claude Code hooks load from ~/.claude/settings.json')
+  console.log(`started agentpad; logs: ${LOG}`)
+}
+
+// Unloading stops the agent until the next `agentpad start` or login.
+function stop() {
+  spawnSync('launchctl', ['bootout', `gui/${process.getuid()}/${LABEL}`], { stdio: 'ignore' })
+  console.log('stopped agentpad')
 }
 
 function uninstall() {
-  spawnSync('launchctl', ['bootout', `gui/${process.getuid()}/${LABEL}`], { stdio: 'ignore' })
+  stop()
   fs.rmSync(PLIST, { force: true })
   fs.rmSync(path.join(HOME, '.config/opencode/plugins/agentpad.js'), { force: true })
   console.log(`removed ${LABEL} and the OpenCode plugin link`)
@@ -529,14 +542,16 @@ function uninstall() {
 
 const USAGE = `Usage: agentpad <command>
 
-  run          Drive the keypad (what the launchd agent runs)
+  start        Start the launchd agent that drives the keypad
+  stop         Stop it until the next start or login
   list         Print the agents agentpad sees and their state
   install      Install dependencies, the OpenCode plugin link, and the launchd agent
   uninstall    Remove the launchd agent and the plugin link
-  hook claude  Record Claude Code hook state (reads hook JSON on stdin)`
+  hook claude  Record Claude Code hook state (reads hook JSON on stdin)
+  run          Drive the keypad in the foreground (what the launchd agent runs)`
 
 const [command, ...args] = process.argv.slice(2)
-const commands = { run: daemon, list, install, uninstall, hook: () => hook(args[0]) }
+const commands = { run: daemon, start, stop, list, install, uninstall, hook: () => hook(args[0]) }
 if (!commands[command]) {
   console.log(USAGE)
   process.exit(command && command !== '--help' && command !== '-h' ? 1 : 0)
