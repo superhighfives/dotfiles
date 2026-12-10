@@ -29,6 +29,10 @@ Usage: backup <command> [name]
   find <name> [q]    Fuzzy search all files, with a preview pane
   refresh <name>     Rebuild the search index and the mount's directory cache
   push <name>        Sync the drive /Volumes/<Name> to the remote, after a preview
+  copy [-y] <path> <name> [dest] [-- rclone flags]
+                     Copy a local folder or file to the remote, after a preview, then verify it.
+                     Never deletes anything. dest defaults to the path relative to $HOME.
+                     -y skips the prompt (for nohup). Flags after -- go to rclone, e.g. --exclude.
 
 Names: "brightly" means b2-storage-brightly:. Use "remote:path" for other remotes.
 
@@ -172,6 +176,60 @@ cmd_push() {
   cmd_refresh "$name"
 }
 
+cmd_copy() {
+  local yes=0 src name dest remote target plan adds changes answer type
+  local -a flags=()
+  [[ ${1:-} == -y ]] && { yes=1; shift; }
+  [[ $# -ge 2 ]] || { usage >&2; exit 1; }
+  src=$1 name=$2
+  shift 2
+  if [[ $# -gt 0 && $1 != -- ]]; then dest=$1; shift; fi
+  [[ ${1:-} == -- ]] && { shift; flags=("$@"); }
+  [[ -e $src ]] || die "no such file or folder: $src"
+  src=$(cd "$(dirname "$src")" && pwd)/$(basename "$src")
+  if [[ -z ${dest:-} ]]; then
+    if [[ $src == "$HOME"/* ]]; then dest=${src#"$HOME"/}; else dest=$(basename "$src"); fi
+  fi
+  remote=$(remote_of "$name")
+  target="$remote${dest#/}"
+  mkdir -p "$STATE_DIR"
+  plan="$STATE_DIR/$(slug_of "$name").copy-plan"
+
+  echo "Comparing $src with $target..."
+  rclone copy --dry-run --fast-list --log-level ERROR "${SYNC_EXCLUDES[@]}" ${flags[@]+"${flags[@]}"} \
+    --combined "$plan" "$src" "$target"
+  adds=$(grep -c '^+ ' "$plan" || true)
+  changes=$(grep -c '^\* ' "$plan" || true)
+  if ((adds + changes == 0)); then
+    echo "Everything is already on the remote."
+  else
+    echo "New: $adds  Changed: $changes  (full list: $plan)"
+    if ((changes > 0)); then
+      echo "Files on the remote that will be overwritten:"
+      grep '^\* ' "$plan" | head -20 | sed 's/^\* /  /'
+      ((changes <= 20)) || echo "  ...and $((changes - 20)) more"
+    fi
+    if ((!yes)); then
+      read -r -p "Copy $src to $target? [y/N] " answer
+      [[ $answer == [yY] ]] || { echo "Cancelled."; return; }
+    fi
+    rclone copy -P --fast-list --transfers 8 "${SYNC_EXCLUDES[@]}" ${flags[@]+"${flags[@]}"} "$src" "$target"
+  fi
+
+  # Check every file against the remote. For crypt remotes, cryptcheck compares
+  # checksums of the encrypted data, so nothing has to be downloaded.
+  echo "Verifying..."
+  type=$(rclone config show "${remote%%:*}" 2>/dev/null | awk '$1 == "type" { print $3 }')
+  if [[ $type == crypt ]]; then
+    rclone cryptcheck --one-way --fast-list "${SYNC_EXCLUDES[@]}" ${flags[@]+"${flags[@]}"} "$src" "$target"
+  else
+    rclone check --one-way --fast-list "${SYNC_EXCLUDES[@]}" ${flags[@]+"${flags[@]}"} "$src" "$target"
+  fi || die "verification failed: some files differ or are missing on $target"
+  echo "Verified: everything in $src is on $target."
+  [[ -s $(index_of "$name") ]] && cmd_refresh "$name"
+  return 0
+}
+
 cmd_find() {
   local name=$1 query=${2:-} index self n
   index=$(index_of "$name")
@@ -273,6 +331,7 @@ cmd=${1:-}
 [[ $# -gt 0 ]] && shift
 case $cmd in
   status) cmd_status ;;
+  copy) cmd_copy "$@" ;;
   mount | unmount | open | browse | find | refresh | push | _preview | _action)
     [[ $# -ge 1 ]] || { usage >&2; exit 1; }
     case $cmd in
