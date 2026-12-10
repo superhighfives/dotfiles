@@ -385,17 +385,24 @@ async function daemon() {
 
   fs.mkdirSync(STATE_DIR, { recursive: true })
   let debounce
-  fs.watch(STATE_DIR, { recursive: true }, () => {
+  const watcher = fs.watch(STATE_DIR, { recursive: true }, () => {
     clearTimeout(debounce)
     debounce = setTimeout(tick, 100)
   })
-  setInterval(tick, POLL_MS)
-  setInterval(() => paint(true), REPAINT_MS)
+  const timers = [setInterval(tick, POLL_MS), setInterval(() => paint(true), REPAINT_MS)]
 
-  const shutdown = async () => {
+  const shutdown = async (signal) => {
+    console.log(`${signal}: clearing the keypad`)
+    timers.forEach(clearInterval)
+    watcher.close()
+    clearTimeout(debounce)
     await painting
+    // The keypad can refuse the logo reset (a HID feature report), so clear
+    // the keys with ordinary writes first; the logo then shows if it can.
+    await device?.clearPanel().catch((err) => console.error('clear failed:', err?.message ?? err))
     await device?.resetToLogo().catch(() => {})
-    await device?.close().catch(() => {})
+    await device?.close().catch((err) => console.error('close failed:', err?.message ?? err))
+    console.log('stopped')
     process.exit(0)
   }
   process.on('SIGTERM', shutdown)
@@ -512,24 +519,33 @@ function install() {
 </plist>
 `,
   )
+  stop()
   start()
   console.log(`installed ${LABEL}`)
   console.log('restart the OpenCode service to load the plugin; Claude Code hooks load from ~/.claude/settings.json')
 }
 
+const isLoaded = () => spawnSync('launchctl', ['print', `gui/${process.getuid()}/${LABEL}`], { stdio: 'ignore' }).status === 0
+
 // Loading the agent starts it now; a loaded agent also starts at each login.
 function start() {
   if (!fs.existsSync(PLIST)) throw new Error('no launchd agent; run `agentpad install` first')
   const domain = `gui/${process.getuid()}`
-  spawnSync('launchctl', ['bootout', `${domain}/${LABEL}`], { stdio: 'ignore' })
-  const boot = spawnSync('launchctl', ['bootstrap', domain, PLIST], { stdio: 'inherit' })
-  if (boot.status !== 0) throw new Error('launchctl bootstrap failed')
+  const loaded = isLoaded()
+  const result = loaded
+    ? spawnSync('launchctl', ['kickstart', '-k', `${domain}/${LABEL}`], { stdio: 'inherit' })
+    : spawnSync('launchctl', ['bootstrap', domain, PLIST], { stdio: 'inherit' })
+  if (result.status !== 0) throw new Error(`launchctl ${loaded ? 'kickstart' : 'bootstrap'} failed`)
   console.log(`started agentpad; logs: ${LOG}`)
 }
 
 // Unloading stops the agent until the next `agentpad start` or login.
+// bootout returns before the unload finishes, and a bootstrap before then
+// fails, so wait for it.
 function stop() {
   spawnSync('launchctl', ['bootout', `gui/${process.getuid()}/${LABEL}`], { stdio: 'ignore' })
+  for (let i = 0; i < 50 && isLoaded(); i++) spawnSync('sleep', ['0.2'])
+  if (isLoaded()) throw new Error('launchd did not unload agentpad')
   console.log('stopped agentpad')
 }
 
