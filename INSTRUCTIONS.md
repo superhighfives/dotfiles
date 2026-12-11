@@ -67,6 +67,7 @@ Wrangler is only for projects that already use it – a `wrangler.jsonc`, `wrang
 - Do not force-push over human review activity without explicit approval. Fetch and check divergence before pushing an open change request branch.
 - Commit your own changes without asking.
 - Stop and confirm before pushing, or creating or updating a PR/MR. Prior approval does not carry into a later action.
+  - Exception: an `operator` job the user installed may push fixes to its own PR's branch, post and resolve its own 🎛️-marked comments, and send its Discord alerts without confirming. It never merges, and it still escalates decisions to the user.
   - *Done when:* repository state is accounted for, unrelated changes remain untouched, and history-changing actions match the user's explicit scope.
 
 ## Pull and merge requests
