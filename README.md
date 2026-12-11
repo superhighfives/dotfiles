@@ -275,7 +275,7 @@ backup refresh brightly       # rebuild the search index after changes made else
 backup status                 # mounts and index age
 ```
 
-The search index rebuilds itself when it is older than a day. `push` stops if the sync would delete more files than the preview showed. `copy` is for archiving a folder before removing it locally: it only adds or overwrites, lists any files it would overwrite before asking, and checks every file against the remote afterwards (`cryptcheck` for encrypted remotes). Give a third argument to choose the remote path, `-y` to skip the prompt, and rclone flags after `--`, for example `-- --exclude 'node_modules/**'`.
+The search index rebuilds itself when it is older than a day. `push` stops if the sync would delete more files than the preview showed. Files you move or rename on the drive are moved on the remote instead of uploaded again (matched by name and modification time). Plans and logs are kept in `~/.local/state/backup`. `copy` is for archiving a folder before removing it locally: it only adds or overwrites, lists any files it would overwrite before asking, and checks every file against the remote afterwards (`cryptcheck` for encrypted remotes). Give a third argument to choose the remote path, `-y` to skip the prompt, and rclone flags after `--`, for example `-- --exclude 'node_modules/**'`.
 
 ### 3. Raycast
 

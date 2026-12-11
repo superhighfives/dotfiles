@@ -6,7 +6,8 @@
 set -euo pipefail
 
 MOUNT_ROOT="$HOME/.mount"
-STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/backup"
+# Plans and logs go in the state folder: macOS storage cleanup can empty ~/.cache.
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/backup"
 INDEX_MAX_AGE_MINUTES=1440
 PREVIEW_BYTES=262144
 # Files that macOS puts on drives. They do not belong in the backup.
@@ -15,6 +16,9 @@ SYNC_EXCLUDES=(
   --exclude '/.Spotlight-V100/**' --exclude '/.fseventsd/**' --exclude '/.Trashes/**'
   --exclude '/.TemporaryItems/**' --exclude '/.DocumentRevisions-V100/**'
 )
+# A file moved or renamed on the drive is moved on the remote, not uploaded again.
+# Crypt remotes have no hashes, so match on file name and modification time.
+TRACK_RENAMES=(--track-renames --track-renames-strategy modtime,leaf)
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 usage() {
@@ -152,7 +156,7 @@ cmd_push() {
   plan="$STATE_DIR/$(slug_of "$name").plan"
 
   echo "Comparing $drive with $remote..."
-  rclone sync --dry-run --fast-list --log-level ERROR "${SYNC_EXCLUDES[@]}" \
+  rclone sync --dry-run --fast-list --log-level ERROR "${SYNC_EXCLUDES[@]}" "${TRACK_RENAMES[@]}" \
     --combined "$plan" "$drive" "$remote"
   adds=$(grep -c '^+ ' "$plan" || true)
   changes=$(grep -c '^\* ' "$plan" || true)
@@ -171,7 +175,7 @@ cmd_push() {
   [[ $answer == [yY] ]] || { echo "Cancelled."; return; }
 
   # --max-delete stops the sync if it would delete more than the preview showed.
-  rclone sync -P --fast-list --transfers 8 "${SYNC_EXCLUDES[@]}" \
+  rclone sync -P --fast-list --transfers 8 "${SYNC_EXCLUDES[@]}" "${TRACK_RENAMES[@]}" \
     --max-delete "$deletes" "$drive" "$remote"
   cmd_refresh "$name"
 }
