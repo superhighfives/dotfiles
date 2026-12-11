@@ -300,6 +300,8 @@ export NPM_TOKEN="your-token-here"
 
 `.npmrc` is symlinked by stow and reads `NPM_TOKEN` at runtime via `${NPM_TOKEN}`. Generate a token at [npmjs.com/settings/tokens](https://www.npmjs.com/settings/tokens).
 
+Do not run `npm login`. It writes the token through the symlink into the tracked `.npmrc` and removes the comments. Put new tokens in `~/.secrets` instead.
+
 ## What I Use
 
 - **Terminal**: Rex (private beta), with [Ghostty](https://ghostty.org/) as a fallback
