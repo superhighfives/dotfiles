@@ -100,9 +100,9 @@ The install script handles everything in order:
 | `.gitconfig` | Git settings — delta diffs, SSH signing, color, aliases. Includes `~/.gitconfig.local` if present. |
 | `.gitignore_global` | Global git ignores (macOS artifacts) |
 | `.npmrc` | Public npm registry config (uses `${NPM_TOKEN}`); also sets `min-release-age=1` |
-| `.bunfig.toml` | Bun global config; sets `minimumReleaseAge = 604800` (7 days) |
-| `.config/pnpm/config.yaml` | pnpm global config; sets `minimumReleaseAge: 10080` (7 days) |
-| `.config/uv/uv.toml` | uv global config; sets `exclude-newer = "7d"` |
+| `.bunfig.toml` | Bun global config; sets `minimumReleaseAge = 86400` (1 day) |
+| `.config/pnpm/config.yaml` | pnpm global config; sets `minimumReleaseAge: 1440` (1 day) |
+| `.config/uv/uv.toml` | uv global config; release age comes from `UV_EXCLUDE_NEWER` in `.zshrc` (1 day) |
 | `.tool-versions` | Runtime versions for mise (Node, Bun, pnpm, uv) |
 | `.ripgreprc` | Ripgrep config (smart-case, hidden files) |
 | `.config/git/ignore` | Per-user git ignore patterns |
@@ -149,18 +149,18 @@ The install script handles everything in order:
 
 ## Supply chain defense: minimum release age
 
-Most malicious package publishes get caught and yanked within hours. To dodge that window entirely, every JS and Python package manager here is configured to refuse versions less than 7 days old. Background: [Dani Akash, "Minimum Release Age is an Underrated Supply Chain Defense"](https://daniakash.com/posts/simplest-supply-chain-defense/).
+Most malicious package publishes get caught and yanked within hours. To dodge that window entirely, every JS and Python package manager here is configured to refuse versions less than 1 day old. Background: [Dani Akash, "Minimum Release Age is an Underrated Supply Chain Defense"](https://daniakash.com/posts/simplest-supply-chain-defense/).
 
 Same idea, four different config names and units, because of course:
 
 | Tool | File | Setting |
 |------|------|---------|
-| npm / pnpm (auth shared) | `.npmrc` | `min-release-age=7` |
-| Bun | `.bunfig.toml` | `minimumReleaseAge = 604800` (seconds) |
-| pnpm | `.config/pnpm/config.yaml` | `minimumReleaseAge: 10080` (minutes) |
-| uv | `.config/uv/uv.toml` | `exclude-newer = "7d"` |
+| npm | `.npmrc` | `min-release-age=1` (days) |
+| Bun | `.bunfig.toml` | `minimumReleaseAge = 86400` (seconds) |
+| pnpm | `.config/pnpm/config.yaml` | `minimumReleaseAge: 1440` (minutes) |
+| uv | `.zshrc` | `UV_EXCLUDE_NEWER` set to 1 day ago (`uv.toml` has no relative durations) |
 
-pnpm v11+ already defaults to 1 day; we bump it to 7. pnpm does **not** read `min-release-age` from `.npmrc` — only auth/registry settings — so its config lives in `~/.config/pnpm/config.yaml`.
+pnpm v11+ already defaults to 1 day; we set it explicitly. pnpm does **not** read `min-release-age` from `.npmrc` — only auth/registry settings — so its config lives in `~/.config/pnpm/config.yaml`.
 
 If you genuinely need a fresh release (security patch, urgent hotfix), bypass per-invocation:
 
