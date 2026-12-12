@@ -14,4 +14,3 @@ adjust-cell-height = 4
 shell-integration-features = ssh-terminfo,ssh-env,no-title
 
 keybind = global:option+`=toggle_quick_terminal
-keybind = shift+enter=text:\x1b\r
