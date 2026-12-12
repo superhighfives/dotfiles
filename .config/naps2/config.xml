@@ -139,18 +139,6 @@
       <Maximized>false</Maximized>
     </FormState>
     <FormState>
-      <Name>MacDesktopForm</Name>
-      <Location>
-        <X>0</X>
-        <Y>0</Y>
-      </Location>
-      <Size>
-        <Width>0</Width>
-        <Height>0</Height>
-      </Size>
-      <Maximized>false</Maximized>
-    </FormState>
-    <FormState>
       <Name>BatchScanForm</Name>
       <Location>
         <X>703</X>
@@ -159,6 +147,18 @@
       <Size>
         <Width>392</Width>
         <Height>443</Height>
+      </Size>
+      <Maximized>false</Maximized>
+    </FormState>
+    <FormState>
+      <Name>MacDesktopForm</Name>
+      <Location>
+        <X>243</X>
+        <Y>124</Y>
+      </Location>
+      <Size>
+        <Width>0</Width>
+        <Height>0</Height>
       </Size>
       <Maximized>false</Maximized>
     </FormState>
