@@ -330,6 +330,21 @@ elif [[ -f "${DOTFILES_DIR}/Brewfile.personal" ]]; then
   print_info "Installing personal apps..."
   brew_bundle --file="${DOTFILES_DIR}/Brewfile.personal"
   print_success "Personal apps installed"
+
+  # Point calibre at the library in iCloud Drive (~/Documents/Library/Books).
+  # calibre keeps the path in global.py.json; it fills in every other default itself.
+  if [[ "${OS}" == "Darwin" ]]; then
+    calibre_prefs="${HOME}/Library/Preferences/calibre/global.py.json"
+    mkdir -p "$(dirname "${calibre_prefs}")"
+    python3 - "${calibre_prefs}" "${HOME}/Library/Mobile Documents/com~apple~CloudDocs/Documents/Library/Books" <<'PY'
+import json, os, sys
+path, library = sys.argv[1], sys.argv[2]
+prefs = json.load(open(path)) if os.path.exists(path) else {}
+prefs["library_path"] = library
+json.dump(prefs, open(path, "w"), indent=2, sort_keys=True)
+PY
+    print_success "calibre library set to ~/Documents/Library/Books"
+  fi
 fi
 
 # Install local-only apps if ~/Brewfile.local is present
