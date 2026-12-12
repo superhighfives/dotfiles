@@ -1,10 +1,11 @@
 // agentpad: show each coding agent running in tmux as a styled key on an MX
 // Creative Keypad. Tap a key to focus that agent; hold it to send "continue".
 //
-// Agents are tmux panes whose tty runs `opencode` (the TUI) or `claude`.
+// Agents are tmux panes whose tty runs `opencode` (the TUI), `claude`, or `pi`.
 // Their state comes from files that hooks write under $STATE_DIR:
 //   opencode/<session id>.json  written by opencode-plugin.js
 //   claude/<tty>.json           written by `agentpad hook claude`
+//   pi/<tty>.json               written by pi-extension.js
 // OpenCode panes are matched to their session through the pane title, which
 // the TUI sets to "OC | <session title>", and the session table in opencode.db.
 
@@ -44,7 +45,8 @@ const STATES = {
   idle: { bg: '#30363d', fg: '#ffffff', label: 'idle' },
   unknown: { bg: '#0d1117', fg: '#6e7681', label: '?' },
 }
-const KIND_TAG = { opencode: 'OC', claude: 'CC' }
+const KIND_TAG = { opencode: 'OC', claude: 'CC', pi: 'PI' }
+const PI_EXTENSIONS = path.join(HOME, '.pi/agent/extensions')
 
 function run(cmd, args, options = {}) {
   try {
@@ -73,6 +75,8 @@ function agentKindsByTty() {
     const name = path.basename(exe)
     if (name === 'opencode' && !/^\s*(serve|run)\b/.test(rest)) kinds.set(tty, 'opencode')
     else if (name === 'claude' || exe.includes('/claude/versions/')) kinds.set(tty, 'claude')
+    // pi sets its process title to "pi". Its Task subagents share the parent's tty.
+    else if (name === 'pi') kinds.set(tty, 'pi')
   }
   return kinds
 }
@@ -116,9 +120,9 @@ function attachState(agents) {
     agent.detail = session?.title ?? prefix
     agent.state = stateFrom(session && readJson(path.join(STATE_DIR, 'opencode', `${session.id}.json`)))
   }
-  for (const agent of agents.filter((a) => a.kind === 'claude')) {
-    agent.detail = agent.title.replace(/^[^\p{L}\p{N}]+/u, '')
-    agent.state = stateFrom(readJson(path.join(STATE_DIR, 'claude', `${agent.tty}.json`)))
+  for (const agent of agents.filter((a) => a.kind === 'claude' || a.kind === 'pi')) {
+    agent.detail = agent.title.replace(/^[^\p{L}\p{N}]+/u, '') || path.basename(agent.cwd)
+    agent.state = stateFrom(readJson(path.join(STATE_DIR, agent.kind, `${agent.tty}.json`)))
   }
 }
 
@@ -482,6 +486,11 @@ function install() {
   fs.rmSync(pluginLink, { force: true })
   fs.symlinkSync(path.relative(pluginsDir, path.join(fs.realpathSync(PKG_DIR), 'opencode-plugin.js')), pluginLink)
 
+  const piLink = path.join(PI_EXTENSIONS, 'agentpad.js')
+  fs.mkdirSync(PI_EXTENSIONS, { recursive: true })
+  fs.rmSync(piLink, { force: true })
+  fs.symlinkSync(path.join(fs.realpathSync(PKG_DIR), 'pi-extension.js'), piLink)
+
   // A bare launchd environment needs Homebrew (tmux) and the mise shims (node).
   const PATH = [path.join(HOME, '.local/share/mise/shims'), '/opt/homebrew/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
   fs.mkdirSync(path.dirname(PLIST), { recursive: true })
@@ -522,7 +531,7 @@ function install() {
   stop()
   start()
   console.log(`installed ${LABEL}`)
-  console.log('restart the OpenCode service to load the plugin; Claude Code hooks load from ~/.claude/settings.json')
+  console.log('restart the OpenCode service to load the plugin; Claude Code hooks load from ~/.claude/settings.json; run /reload in pi')
 }
 
 const isLoaded = () => spawnSync('launchctl', ['print', `gui/${process.getuid()}/${LABEL}`], { stdio: 'ignore' }).status === 0
@@ -553,7 +562,8 @@ function uninstall() {
   stop()
   fs.rmSync(PLIST, { force: true })
   fs.rmSync(path.join(HOME, '.config/opencode/plugins/agentpad.js'), { force: true })
-  console.log(`removed ${LABEL} and the OpenCode plugin link`)
+  fs.rmSync(path.join(PI_EXTENSIONS, 'agentpad.js'), { force: true })
+  console.log(`removed ${LABEL}, the OpenCode plugin link, and the pi extension link`)
 }
 
 const USAGE = `Usage: agentpad <command>
@@ -561,8 +571,8 @@ const USAGE = `Usage: agentpad <command>
   start        Start the launchd agent that drives the keypad
   stop         Stop it until the next start or login
   list         Print the agents agentpad sees and their state
-  install      Install dependencies, the OpenCode plugin link, and the launchd agent
-  uninstall    Remove the launchd agent and the plugin link
+  install      Install dependencies, the OpenCode plugin and pi extension links, and the launchd agent
+  uninstall    Remove the launchd agent and the plugin and extension links
   hook claude  Record Claude Code hook state (reads hook JSON on stdin)
   run          Drive the keypad in the foreground (what the launchd agent runs)`
 
