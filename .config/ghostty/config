@@ -3,6 +3,9 @@ working-directory = ~/Development
 macos-icon = blueprint
 macos-titlebar-style = tabs
 macos-titlebar-proxy-icon = hidden
+# Left Option sends Alt, so terminal apps get Alt shortcuts (pi: Option+Enter queues a follow-up).
+# Right Option still types special characters.
+macos-option-as-alt = left
 initial-window = false
 confirm-close-surface = false
 quick-terminal-animation-duration = 0
