@@ -6,6 +6,7 @@
 //   opencode/<session id>.json  written by opencode-plugin.js
 //   claude/<tty>.json           written by `agentpad hook claude`
 //   pi/<tty>.json               written by pi-extension.js
+// A finished turn whose reply ends with a question shows as "waiting" (asks-user.js).
 // OpenCode panes are matched to their session through the pane title, which
 // the TUI sets to "OC | <session title>", and the session table in opencode.db.
 
@@ -14,6 +15,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { asksUser } from './asks-user.js'
 
 const HOME = os.homedir()
 const PKG_DIR = path.dirname(fileURLToPath(import.meta.url))
@@ -109,6 +111,27 @@ function opencodeSessions(directories) {
   }
 }
 
+// The text of a session's last assistant message. OpenCode reports a finished turn as
+// succeeded even when the reply ends with a question, so the reply decides "waiting".
+function opencodeLastReply(sessionId) {
+  const id = sessionId.replaceAll("'", "''")
+  const sql = `select json_extract(data, '$.text') as text from session_part where type = 'text' and message_id = (select id from session_message where session_id = '${id}' and type = 'assistant' order by seq desc limit 1) order by ordinal;`
+  try {
+    const rows = JSON.parse(run('sqlite3', ['-json', `file:${OPENCODE_DB}?mode=ro`, sql]) || '[]')
+    return rows.map((row) => row.text ?? '').join('\n')
+  } catch {
+    return ''
+  }
+}
+
+// One lookup per finished turn: keyed by session id and the record's timestamp.
+const askedCache = new Map()
+function opencodeAsked(sessionId, record) {
+  const key = `${sessionId}:${record.at}`
+  if (!askedCache.has(key)) askedCache.set(key, asksUser(opencodeLastReply(sessionId)))
+  return askedCache.get(key)
+}
+
 function attachState(agents) {
   const opencode = agents.filter((agent) => agent.kind === 'opencode')
   const sessions = opencodeSessions([...new Set(opencode.map((agent) => agent.cwd))])
@@ -118,7 +141,8 @@ function attachState(agents) {
     const inDir = sessions.filter((session) => session.directory === agent.cwd)
     const session = inDir.find((s) => prefix && s.title?.startsWith(prefix)) ?? (prefix ? null : inDir[0])
     agent.detail = session?.title ?? prefix
-    agent.state = stateFrom(session && readJson(path.join(STATE_DIR, 'opencode', `${session.id}.json`)))
+    const record = session && readJson(path.join(STATE_DIR, 'opencode', `${session.id}.json`))
+    agent.state = record?.state === 'done' && opencodeAsked(session.id, record) ? 'waiting' : stateFrom(record)
   }
   for (const agent of agents.filter((a) => a.kind === 'claude' || a.kind === 'pi')) {
     agent.detail = agent.title.replace(/^[^\p{L}\p{N}]+/u, '') || path.basename(agent.cwd)

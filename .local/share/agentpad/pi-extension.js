@@ -7,20 +7,12 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { asksUser } from "./asks-user.js";
 
 const STATE_DIR = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local/state"), "agentpad", "pi");
 
 // Dialogs that wait for an answer. Panels the user opens (help, editor) are not "needs you".
 const WAITING_PROMPTS = new Set(["select", "confirm", "input"]);
-
-// A turn that ends by asking the user something waits for them, like a dialog. Only the last two
-// paragraphs count (a question and the options under it), so a question quoted earlier in a report
-// does not. Code is ignored.
-function asksUser(text) {
-  const prose = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
-  const ending = prose.trim().split(/\n\s*\n/).slice(-2).join("\n");
-  return /\?(?=[\s*_)"']|$)/.test(ending);
-}
 
 function controllingTty() {
   try {
