@@ -168,7 +168,9 @@ cmd_push() {
   echo "New: $adds  Changed: $changes  Deleted: $deletes  (full list: $plan)"
   if ((deletes > 0)); then
     echo "Files to delete from the backup:"
-    grep '^- ' "$plan" | head -20 | sed 's/^- /  /'
+    # Not grep | head: on a long plan, head closes the pipe, grep gets SIGPIPE,
+    # and pipefail stops the script before the prompt without a message.
+    awk '/^- / { print "  " substr($0, 3); if (++n == 20) exit }' "$plan"
     ((deletes <= 20)) || echo "  ...and $((deletes - 20)) more"
   fi
   read -r -p "Sync $drive to $remote? [y/N] " answer
@@ -210,7 +212,7 @@ cmd_copy() {
     echo "New: $adds  Changed: $changes  (full list: $plan)"
     if ((changes > 0)); then
       echo "Files on the remote that will be overwritten:"
-      grep '^\* ' "$plan" | head -20 | sed 's/^\* /  /'
+      awk '/^\* / { print "  " substr($0, 3); if (++n == 20) exit }' "$plan"
       ((changes <= 20)) || echo "  ...and $((changes - 20)) more"
     fi
     if ((!yes)); then
