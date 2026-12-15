@@ -179,7 +179,33 @@ cmd_push() {
   # --max-delete stops the sync if it would delete more than the preview showed.
   rclone sync -P --fast-list --transfers 8 "${SYNC_EXCLUDES[@]}" "${TRACK_RENAMES[@]}" \
     --max-delete "$deletes" "$drive" "$remote"
+  verify_new "$drive" "$remote" "$plan"
   cmd_refresh "$name"
+}
+
+# Rename tracking matches on name, size and modification time. Two different
+# files can share all three (for example, small images exported in the same
+# second), and then the remote gets one file's content at the other's path.
+# Check every new and moved path, and upload any mismatch again.
+verify_new() {
+  local drive=$1 remote=$2 plan=$3 new report bad
+  new="${plan%.plan}.new" report="${plan%.plan}.verify" bad="${plan%.plan}.mismatch"
+  sed -n 's/^+ //p' "$plan" > "$new"
+  [[ -s $new ]] || return 0
+  echo "Checking $(wc -l < "$new" | tr -d ' ') new and moved files..."
+  # cryptcheck exits non-zero when files differ; the report lists them.
+  rclone cryptcheck --one-way --checkers 16 --files-from-raw "$new" \
+    --log-level ERROR --combined "$report" "$drive" "$remote" 2>/dev/null || true
+  sed -n 's/^[*+!] //p' "$report" > "$bad"
+  if [[ ! -s $bad ]]; then
+    echo "All new and moved files match."
+    return
+  fi
+  echo "$(wc -l < "$bad" | tr -d ' ') files differ on the remote (list: $bad). Uploading them again..."
+  rclone copy --ignore-times --files-from-raw "$bad" "$drive" "$remote"
+  rclone cryptcheck --one-way --files-from-raw "$bad" --log-level ERROR "$drive" "$remote" \
+    || die "files still differ after the upload: $bad"
+  echo "Fixed."
 }
 
 cmd_copy() {
