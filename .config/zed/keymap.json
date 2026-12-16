@@ -26,7 +26,11 @@
       "shift-cmd-left": ["terminal::SendKeystroke", "shift-home"],
       "shift-cmd-right": ["terminal::SendKeystroke", "shift-end"],
       // Backslash-newline for soft line continuation in the terminal.
-      "shift-enter": ["terminal::SendText", "\\\n"]
+      "shift-enter": ["terminal::SendText", "\\\n"],
+      // Option+Enter sends ESC + Return (Alt+Enter), so pi queues a follow-up.
+      // Zed's terminal otherwise sends a plain Return. This avoids option_as_meta,
+      // which would stop Option from typing special characters.
+      "alt-enter": ["terminal::SendText", "\u001b\r"]
     }
   },
   {
