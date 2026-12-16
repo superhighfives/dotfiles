@@ -25,11 +25,11 @@
       "cmd-right": ["terminal::SendKeystroke", "end"],
       "shift-cmd-left": ["terminal::SendKeystroke", "shift-home"],
       "shift-cmd-right": ["terminal::SendKeystroke", "shift-end"],
-      // Backslash-newline for soft line continuation in the terminal.
-      "shift-enter": ["terminal::SendText", "\\\n"],
-      // Option+Enter sends ESC + Return (Alt+Enter), so pi queues a follow-up.
-      // Zed's terminal otherwise sends a plain Return. This avoids option_as_meta,
-      // which would stop Option from typing special characters.
+      // Shift+Enter sends a linefeed (Ctrl+J), which pi treats as a new line.
+      "shift-enter": ["terminal::SendText", "\n"],
+      // Option+Enter sends ESC + Return (Alt+Enter), which pi treats as a new line,
+      // as in Claude Code and OpenCode. Zed's terminal otherwise sends a plain Return.
+      // This avoids option_as_meta, which would stop Option from typing special characters.
       "alt-enter": ["terminal::SendText", "\u001b\r"]
     }
   },
