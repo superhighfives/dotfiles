@@ -115,7 +115,7 @@ SH
 # when the var IS set at install time we seed the file (that's the runtime
 # source). Only enforced for the claude runner; opencode uses its own auth.
 TOKEN_FILE="$HOME/.config/operator/token"
-ensure_credential() {
+ensure_credential() { # [claude binary]
   if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
     if [ ! -s "$TOKEN_FILE" ]; then
       mkdir -p "$(dirname "$TOKEN_FILE")"
@@ -126,6 +126,10 @@ ensure_credential() {
     return 0
   fi
   [ -s "$TOKEN_FILE" ] && return 0
+  # Claude's own login also works: with no token in the environment, a tick's
+  # claude uses it. The foreman's account on n1 runs this way, with no
+  # keychain, so the login lives in ~/.claude/.credentials.json.
+  "${1:-claude}" auth status --json 2>/dev/null | jq -e .loggedIn >/dev/null 2>&1 && return 0
   die "no Claude credential found. Fix one, then retry:
   - export CLAUDE_CODE_OAUTH_TOKEN=...   (get it with: claude setup-token), or
   - populate $TOKEN_FILE   (run: operator token)"
@@ -196,6 +200,23 @@ fp_for()    { printf '%s.fp' "${1%.json}"; }                              # stat
 log_for()   { printf '%s/operator-%s-%s.log' "$LOG_DIR" "$1" "$2"; }   # slug id
 
 is_loaded() { launchctl list 2>/dev/null | awk -v l="$1" '$3==l {found=1} END{exit !found}'; }
+loaded_labels() { launchctl list 2>/dev/null | awk -v pfx="$LABEL_PREFIX." 'index($3, pfx) == 1 {print $3}'; }
+
+# A user logged in at the screen loads its jobs into gui/<uid> with
+# `launchctl load`. A user who never logs in (the foreman's account on n1)
+# has no gui domain, and there `load` silently loads nothing, with or
+# without a session type (tested 2026-12-18). Its jobs go into user/<uid> as
+# Background jobs with `bootstrap`, which it may do without root.
+headless() { ! launchctl print "gui/$(id -u)" >/dev/null 2>&1; }
+domain()   { if headless; then echo "user/$(id -u)"; else echo "gui/$(id -u)"; fi; }
+session_key() { # the plist lines a headless job needs
+  if headless; then printf '\n  <key>LimitLoadToSessionType</key>\n  <string>Background</string>'; fi
+}
+load_plist() { if headless; then launchctl bootstrap "$(domain)" "$1"; else launchctl load "$1"; fi; }
+unload_plist() { # plist label
+  if headless; then launchctl bootout "$(domain)/$2" 2>/dev/null || true
+  else launchctl unload "$1" 2>/dev/null || true; fi
+}
 
 # state file basename (without .json) -> echoes "platform slug id"
 job_fields_from_plist() {
@@ -254,7 +275,7 @@ cmd_install() {
   local runner_bin; runner_bin="$(command -v "$runner")" || die "runner not found: $runner"
 
   # credential pre-flight (claude runner): $CLAUDE_CODE_OAUTH_TOKEN -> token file -> error
-  [ "$runner" = claude ] && ensure_credential
+  [ "$runner" = claude ] && ensure_credential "$runner_bin"
 
   local path_env; path_env="$(launchd_path "$runner")"
   local token_env=""
@@ -281,7 +302,7 @@ cmd_install() {
   fi
 
   # if a job is already loaded for this id, unload before rewriting
-  is_loaded "$label" && launchctl unload "$plist" 2>/dev/null || true
+  is_loaded "$label" && unload_plist "$plist" "$label"
 
   cat > "$plist" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
@@ -304,7 +325,7 @@ $args_block
   <key>WorkingDirectory</key>
   <string>$dir</string>
   <key>StartInterval</key>
-  <integer>$interval</integer>
+  <integer>$interval</integer>$(session_key)
   <key>StandardOutPath</key>
   <string>$log</string>
   <key>StandardErrorPath</key>
@@ -319,12 +340,12 @@ XML
   [ -f "$state" ] || printf '{"platform":"%s","repo":"%s","id":%s,"runner":"%s"}\n' \
     "$PLATFORM" "$OWNER_REPO" "$pr" "$runner" > "$state"
 
-  launchctl load "$plist" || die "launchctl load failed"
+  load_plist "$plist" || die "launchctl load failed"
   info "installed $label -> $OWNER_REPO #$pr (runner: $runner$([ "$runner" = claude ] && echo ", model: $model"), checks every ${interval}s${gh_token_file:+, gh token: $gh_token_file})"
   ensure_sweep
 
   if [ "$start" -eq 1 ]; then
-    launchctl kickstart -k "gui/$(id -u)/$label" 2>/dev/null || true
+    launchctl kickstart -k "$(domain)/$label" 2>/dev/null || true
     info "kicked off a first tick — check: operator logs $pr"
   else
     info "loaded (not started); first tick fires within ${interval}s"
@@ -503,7 +524,7 @@ cmd_list() {
   done < <(each_job)
 
   # dangling: loaded com.operator.* labels with no plist file (align with cols)
-  launchctl list 2>/dev/null | awk -v pfx="$LABEL_PREFIX." 'index($3, pfx) == 1 {print $3}' | while read -r label; do
+  loaded_labels | while read -r label; do
     [ -f "$LA_DIR/$label.plist" ] || printf '%-46s %-8s %s\n' "${label#"$LABEL_PREFIX".}" "DANGLING" "loaded, no plist — run: operator killall"
   done
 
@@ -555,8 +576,8 @@ stop_one() { # plist purge
   set -- $(job_fields_from_plist "$base"); slug="$1"; id="$2"
   label="$(label_for "$slug" "$id")"
   # unload BEFORE deleting so no dangling registration is left behind
-  launchctl unload "$plist" 2>/dev/null || true
-  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  unload_plist "$plist" "$label"
+  launchctl bootout "$(domain)/$label" 2>/dev/null || true
   rm -f "$plist"
   info "stopped $label"
   if [ "$purge" -eq 1 ]; then
@@ -579,7 +600,7 @@ cmd_killall() {
   require_macos
   local yes=0; [ "${1:-}" = "--yes" ] && yes=1
   local n=0; while read -r s i p; do [ -n "${s:-}" ] && n=$((n+1)); done < <(each_job)
-  local dangling; dangling="$(launchctl list 2>/dev/null | awk -v pfx="$LABEL_PREFIX." 'index($3, pfx) == 1 {print $3}')"
+  local dangling; dangling="$(loaded_labels)"
   if [ "$n" -eq 0 ] && [ -z "$dangling" ]; then info "no operator jobs to remove"; return 0; fi
   if [ "$yes" -eq 0 ]; then
     printf 'Remove %s operator job(s)%s? [y/N] ' "$n" "$([ -n "$dangling" ] && echo ' plus dangling registrations')"
@@ -590,7 +611,7 @@ cmd_killall() {
   printf '%s\n' "$dangling" | while read -r label; do
     [ -n "$label" ] || continue
     [ -f "$LA_DIR/$label.plist" ] && continue
-    launchctl bootout "gui/$(id -u)/$label" 2>/dev/null && info "cleared dangling $label" || true
+    launchctl bootout "$(domain)/$label" 2>/dev/null && info "cleared dangling $label" || true
   done
 }
 
@@ -680,13 +701,13 @@ cmd_cleanup() {
 
   # 3) dangling registrations (loaded com.operator.* label, plist already gone)
   local dangling label
-  dangling="$(launchctl list 2>/dev/null | awk -v pfx="$LABEL_PREFIX." 'index($3, pfx) == 1 {print $3}')"
+  dangling="$(loaded_labels)"
   for label in $dangling; do
     [ -n "$label" ] || continue
     [ -f "$LA_DIR/$label.plist" ] && continue
     hits=$((hits+1))
     info "  $act dangling registration $label"
-    [ "$dry" -eq 0 ] && launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+    [ "$dry" -eq 0 ] && launchctl bootout "$(domain)/$label" 2>/dev/null || true
   done
 
   if [ "$hits" -eq 0 ]; then
@@ -730,7 +751,7 @@ write_sweep_plist() {
   <key>StartInterval</key>
   <integer>$SWEEP_INTERVAL</integer>
   <key>RunAtLoad</key>
-  <true/>
+  <true/>$(session_key)
   <key>StandardOutPath</key>
   <string>$SWEEP_LOG</string>
   <key>StandardErrorPath</key>
@@ -746,7 +767,7 @@ ensure_sweep() {
   [ "${OPERATOR_NO_SWEEP:-}" = 1 ] && return 0
   is_loaded "$SWEEP_LABEL" && [ -f "$SWEEP_PLIST" ] && return 0
   write_sweep_plist
-  launchctl load "$SWEEP_PLIST" 2>/dev/null || { warn "couldn't load $SWEEP_LABEL"; return 0; }
+  load_plist "$SWEEP_PLIST" 2>/dev/null || { warn "couldn't load $SWEEP_LABEL"; return 0; }
   info "installed $SWEEP_LABEL (operator cleanup --yes every $((SWEEP_INTERVAL / 60))m; log: $SWEEP_LOG)"
 }
 
@@ -754,14 +775,14 @@ cmd_sweep() {
   require_macos
   case "${1:-status}" in
     on|install)
-      launchctl unload "$SWEEP_PLIST" 2>/dev/null || true
+      unload_plist "$SWEEP_PLIST" "$SWEEP_LABEL"
       write_sweep_plist
-      launchctl load "$SWEEP_PLIST" || die "launchctl load failed"
+      load_plist "$SWEEP_PLIST" || die "launchctl load failed"
       info "sweep on: operator cleanup --yes every $((SWEEP_INTERVAL / 60))m (log: $SWEEP_LOG)"
       ;;
     off|uninstall)
-      launchctl unload "$SWEEP_PLIST" 2>/dev/null || true
-      launchctl bootout "gui/$(id -u)/$SWEEP_LABEL" 2>/dev/null || true
+      unload_plist "$SWEEP_PLIST" "$SWEEP_LABEL"
+      launchctl bootout "$(domain)/$SWEEP_LABEL" 2>/dev/null || true
       rm -f "$SWEEP_PLIST"
       info "sweep off (operator install turns it back on; set OPERATOR_NO_SWEEP=1 to stop that)"
       ;;
@@ -831,8 +852,8 @@ cmd_restart() {
   local base; base="$(basename "$plist" .plist)"
   set -- $(job_fields_from_plist "$base")
   local label; label="$(label_for "$1" "$2")"
-  launchctl unload "$plist" 2>/dev/null || true
-  launchctl load "$plist" || die "reload failed"
+  unload_plist "$plist" "$label"
+  load_plist "$plist" || die "reload failed"
   info "restarted $label"
 }
 
@@ -965,6 +986,8 @@ cmd_doctor() {
     printf '  ok   credential: $CLAUDE_CODE_OAUTH_TOKEN set in this shell\n'
   elif [ -s "$TOKEN_FILE" ]; then
     printf '  ok   credential: %s (%s bytes, %s)\n' "$TOKEN_FILE" "$(wc -c < "$TOKEN_FILE" | tr -d ' ')" "$(stat -f '%Sp' "$TOKEN_FILE" 2>/dev/null || stat -c '%A' "$TOKEN_FILE")"
+  elif claude auth status --json 2>/dev/null | jq -e .loggedIn >/dev/null 2>&1; then
+    printf '  ok   credential: Claude'"'"'s own login (claude auth status)\n'
   else
     printf '  FAIL credential: set $CLAUDE_CODE_OAUTH_TOKEN or run `operator token`\n'; ok=0
   fi
