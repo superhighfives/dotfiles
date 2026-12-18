@@ -34,6 +34,7 @@
 #   operator inbox                 # decisions operator deferred to you (unresolved)
 #   operator token                 # write ~/.config/operator/token (from env or prompt)
 #   operator webhook               # write ~/.config/operator/webhook (Discord, optional)
+#   operator notify --body-file F  # push F to the Discord webhook (what ticks call)
 #   operator doctor                # verify shim, dirs, credential, PATH, runner
 #   operator setup | self-update   # (re)link the binary + shim; pull latest
 #   operator reboot                # self-update + update skills + reinstall --all
@@ -172,8 +173,9 @@ parse_remote() {
   SLUG="$(printf '%s' "$path" | tr '/' '-')"
 }
 
-# PATH for a bare launchd environment: Homebrew (where gh lives), the
-# mise/asdf shims dir if present, then the system dirs.
+# PATH for a bare launchd environment: ~/.local/bin (this CLI, for the
+# tick's `operator notify`), Homebrew (where gh lives), the mise/asdf shims
+# dir if present, then the system dirs.
 launchd_path() { # [fallback command to locate the Homebrew dir]
   local homebrew_bin shims_dir="" d
   homebrew_bin="$(dirname "$(command -v gh 2>/dev/null || command -v "${1:-jq}" 2>/dev/null || echo /opt/homebrew/bin/gh)")"
@@ -181,9 +183,9 @@ launchd_path() { # [fallback command to locate the Homebrew dir]
     [ -d "$d" ] && { shims_dir="$d"; break; }
   done
   if [ -n "$shims_dir" ]; then
-    printf '%s' "$homebrew_bin:$shims_dir:/usr/bin:/bin:/usr/sbin:/sbin"
+    printf '%s' "$HOME/.local/bin:$homebrew_bin:$shims_dir:/usr/bin:/bin:/usr/sbin:/sbin"
   else
-    printf '%s' "$homebrew_bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    printf '%s' "$HOME/.local/bin:$homebrew_bin:/usr/bin:/bin:/usr/sbin:/sbin"
   fi
 }
 
@@ -876,6 +878,47 @@ cmd_webhook() {
   info "wrote $WEBHOOK_FILE from $src — running jobs pick it up next tick"
 }
 
+# ---- notify: push one alert to the Discord webhook -------------------------
+# The tick calls this instead of building the curl itself. A tick runs
+# headless, and Claude Code refuses a command it can't check before it runs
+# (a "${VAR:-}", quoted JSON, a heredoc in one compound command) because
+# nobody can approve it: ~1 in 6 pushes was lost that way (2026-12).
+# `operator notify --body-file <path>` is one plain command it can check.
+# Exit 0 when sent, or skipped because no webhook is set; 1 when Discord
+# refuses it or can't be reached. Never prints the URL.
+cmd_notify() {
+  local body_file="" body url code
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --body-file) body_file="${2:-}"; shift 2 ;;
+      *) die "usage: operator notify --body-file <path>   (or the body on stdin)" ;;
+    esac
+  done
+  need jq; need curl
+  if [ -n "$body_file" ]; then
+    [ -r "$body_file" ] || die "can't read $body_file"
+    body="$(cat "$body_file")"
+  else
+    body="$(cat)"
+  fi
+  [ -n "$body" ] || die "empty body: nothing to send"
+  url="${OPERATOR_DISCORD_WEBHOOK:-}"
+  [ -z "$url" ] && [ -r "$WEBHOOK_FILE" ] && url="$(cat "$WEBHOOK_FILE")"
+  if [ -z "$url" ]; then
+    info "no webhook set: skipped (run \`operator webhook\` to enable)"
+    return 0
+  fi
+  # Discord rejects content over 2000 characters.
+  code="$(jq -n --arg c "${body:0:2000}" '{content:$c}' |
+    curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
+      -H 'Content-Type: application/json' --data-binary @- "$url" 2>/dev/null)" || code="000"
+  case "$code" in
+    2??) info "sent to Discord ($code)" ;;
+    000) warn "couldn't reach Discord: not sent"; return 1 ;;
+    *)   warn "Discord answered $code: not sent"; return 1 ;;
+  esac
+}
+
 # ---- inbox: decisions operator deferred to you (unresolved) -----------------
 # Reads pending_decisions[] across every state file and prints the open ones.
 # This is the pull side of escalation: the tick pushes to Discord once when it
@@ -1105,6 +1148,7 @@ main() {
     inbox)        cmd_inbox "$@" ;;
     token)        cmd_token "$@" ;;
     webhook)      cmd_webhook "$@" ;;
+    notify)       cmd_notify "$@" ;;
     doctor)       cmd_doctor "$@" ;;
     setup)        cmd_setup "$@" ;;
     self-update|update) cmd_selfupdate "$@" ;;
