@@ -52,7 +52,7 @@ Wrangler is only for projects that already use it – a `wrangler.jsonc`, `wrang
 - Comments explain why, contracts, I/O boundaries, validation, or non-obvious edge cases. Prefer clearer names and structure over comments; never restate the code.
 - Match existing project conventions before introducing a new pattern.
 - Favor a small number of meaningful integration or behavior tests over tests of language semantics or implementation trivia.
-- Run the narrowest relevant checks first, then the project's standard validation when practical. TypeScript typechecks must use the project `tsconfig`, not a single-file invocation.
+- Run the narrowest relevant checks first. Before committing, also run the project's documented test and check commands (for example, `pnpm test` and `pnpm check`), not only the suites closest to the change. TypeScript typechecks must use the project `tsconfig`, not a single-file invocation.
 - Substantive changes spanning more than two files or roughly 50 lines require a brief proposal unless the current directive names the concrete artifacts and scope.
   - *Done when:* the diff is scoped to the request, relevant checks pass, and failures or untested paths are stated plainly.
 
