@@ -80,6 +80,7 @@ Wrangler is only for projects that already use it – a `wrangler.jsonc`, `wrang
 - Preview proposed fixes or replies before addressing review feedback when they change product behavior, architecture, or agreed scope.
 - Write MR/PR descriptions from a file with a tool that verifies the stored text. Never build them with inline shell substitution or placeholder values.
 - Re-read a PR/MR after every remote write. A successful API response proves the request succeeded, not that all intended side effects landed.
+- After a push to an open PR/MR that has an AI reviewer, wait up to 10 minutes for its review of that commit. Report the open findings in a table: agree, disagree, or clarify, with the planned fix. If the review does not arrive, say so.
 - End a reply that creates, reviews, pushes to, or comments on a PR/MR with the bare URL of each PR/MR it touched.
 - Resolve AI-authored threads after the fix is on the remote branch or after posting a sourced disagreement. Do not resolve human-authored threads.
 - Descriptions explain the problem, why the change exists, and material behavior. Do not list changed files or narrate review history.
