@@ -66,7 +66,8 @@ Wrangler is only for projects that already use it – a `wrangler.jsonc`, `wrang
 - Before amending, re-read the staged diff and recent log. Rewrite the message when the commit's contents changed; do not leave a stale subject or body.
 - Do not force-push over human review activity without explicit approval. Fetch and check divergence before pushing an open change request branch.
 - Commit your own changes without asking.
-- Stop and confirm before pushing, or creating or updating a PR/MR. Prior approval does not carry into a later action.
+- Push your own commits to a non-default branch without asking. Say what you pushed.
+- Stop and confirm before pushing to a default branch, force-pushing, or creating, updating, or merging a PR/MR. Prior approval does not carry into a later action.
   - Exception: an `operator` job the user installed may push fixes to its own PR's branch, post and resolve its own 🎛️-marked comments, and send its Discord alerts without confirming. It never merges, and it still escalates decisions to the user.
   - Exception: in the Xerox prototype (`~/Development/projects/xerox`), commit, push straight to `main`, and deploy without asking. No PRs.
   - *Done when:* repository state is accounted for, unrelated changes remain untouched, and history-changing actions match the user's explicit scope.
