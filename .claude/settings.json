@@ -312,17 +312,9 @@
   },
   "enabledPlugins": {
     "swift-lsp@claude-plugins-official": true,
-    "stripe@claude-plugins-official": true,
-    "rotta@rotta": true
+    "stripe@claude-plugins-official": true
   },
-  "extraKnownMarketplaces": {
-    "rotta": {
-      "source": {
-        "source": "github",
-        "repo": "michaeldwan/rotta"
-      }
-    }
-  },
+  "extraKnownMarketplaces": {},
   "spinnerVerbs": {
     "mode": "append",
     "verbs": [
