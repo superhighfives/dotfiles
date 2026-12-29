@@ -197,9 +197,10 @@ if [[ "${IS_MAC}" == true ]]; then
   fi
 else
   # --- System packages (Linux) ---
-  # Homebrew's Linux prerequisites, plus zsh (macOS ships it, Ubuntu doesn't).
+  # Homebrew's Linux prerequisites, plus zsh (macOS ships it, Ubuntu doesn't)
+  # and clang (Blood builds native code with it).
   print_step "Checking system packages"
-  APT_PACKAGES=(build-essential procps curl file git zsh unzip)
+  APT_PACKAGES=(build-essential procps curl file git zsh unzip clang)
   missing=()
   for pkg in "${APT_PACKAGES[@]}"; do
     dpkg -s "${pkg}" &>/dev/null || missing+=("${pkg}")
@@ -410,6 +411,18 @@ if [[ -f "${DOTFILES_DIR}/.tool-versions" ]]; then
   else
     print_error "Failed to install some runtimes — check mise configuration"
   fi
+fi
+
+# --- Blood (programming language) ---
+# .zshenv puts ~/.blood/bin on PATH. A failure is not fatal: Blood has no
+# prebuilt toolchain for some platforms, such as Intel Macs.
+print_step "Setting up Blood"
+if [[ -x "${HOME}/.blood/bin/blood" ]]; then
+  print_success "Blood already installed (update with: blood update)"
+elif curl -fsSL https://blood-lang.org/install.sh | sh; then
+  print_success "Blood installed"
+else
+  print_error "Failed to install Blood — skipping"
 fi
 
 # --- Default shell ---

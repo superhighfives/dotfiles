@@ -77,16 +77,17 @@ The install script handles everything in order:
 7. **Packages** — installs missing packages from `Brewfile` (always), `Brewfile.personal` (unless `--skip-personal`), and `Brewfile.local` if present
 8. **Mac App Store** — installs MAS apps via `mas` (skipped if `mas` isn't available)
 9. **mise** — sets up runtime version management (Node, Bun, pnpm, uv)
-10. **Default shell** — sets zsh as the login shell (starship and the zsh plugins come from the `Brewfile`)
-11. **SSH** — generates an Ed25519 key and configures commit signing
-12. **Dotfiles** — symlinks configs to `~` using [GNU Stow](https://www.gnu.org/software/stow/), creates `~/.claude/CLAUDE.md` so Claude Code imports `~/INSTRUCTIONS.md`, links `~/.claude/settings.json` to the tracked `.claude/settings.json` (backing up any real file first), then repoints `~/.npmrc` at `~/.npmrc.local` if present
-13. **GitHub authentication** — runs `gh auth login` when needed so GitHub-hosted skill installs can authenticate
-14. **Agent skills** — runs `scripts/install-skills.sh` for shared skills, then symlinks all skills into Claude Code (`~/.claude/skills`) and OpenCode (`~/.config/opencode/commands/`)
-15. **MCP servers** — registers Claude Code MCP servers (skipped if the `claude` CLI isn't installed)
-16. **Secrets** — creates `~/.secrets` and prompts for your npm token
-17. **Editor extensions** — Zed auto-installs extensions on first launch via `auto_install_extensions` in `.config/zed/settings.json`
-18. **Raycast** — imports settings from `Raycast.rayconfig` if present
-19. **Config drift** — runs `scripts/config-drift.sh` as a non-fatal check for `.config` entries git is silently ignoring
+10. **Blood** — installs the [Blood](https://blood-lang.org) compiler into `~/.blood` if missing
+11. **Default shell** — sets zsh as the login shell (starship and the zsh plugins come from the `Brewfile`)
+12. **SSH** — generates an Ed25519 key and configures commit signing
+13. **Dotfiles** — symlinks configs to `~` using [GNU Stow](https://www.gnu.org/software/stow/), creates `~/.claude/CLAUDE.md` so Claude Code imports `~/INSTRUCTIONS.md`, links `~/.claude/settings.json` to the tracked `.claude/settings.json` (backing up any real file first), then repoints `~/.npmrc` at `~/.npmrc.local` if present
+14. **GitHub authentication** — runs `gh auth login` when needed so GitHub-hosted skill installs can authenticate
+15. **Agent skills** — runs `scripts/install-skills.sh` for shared skills, then symlinks all skills into Claude Code (`~/.claude/skills`) and OpenCode (`~/.config/opencode/commands/`)
+16. **MCP servers** — registers Claude Code MCP servers (skipped if the `claude` CLI isn't installed)
+17. **Secrets** — creates `~/.secrets` and prompts for your npm token
+18. **Editor extensions** — Zed auto-installs extensions on first launch via `auto_install_extensions` in `.config/zed/settings.json`
+19. **Raycast** — imports settings from `Raycast.rayconfig` if present
+20. **Config drift** — runs `scripts/config-drift.sh` as a non-fatal check for `.config` entries git is silently ignoring
 
 ## What's Included
 

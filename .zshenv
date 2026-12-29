@@ -19,6 +19,9 @@ fi
 # User-local bins (where the mise binary itself and other user tools live).
 export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
 
+# Blood (https://blood-lang.org), installed by install.sh.
+[[ -d "$HOME/.blood/bin" ]] && export PATH="$HOME/.blood/bin:$PATH"
+
 # mise shims — the supported way to expose mise-managed runtimes (node, pnpm,
 # …) to non-interactive shells. Prepended so mise wins over system/brew copies.
 # .zshrc additionally runs `mise activate zsh` for the interactive cd-hook.
