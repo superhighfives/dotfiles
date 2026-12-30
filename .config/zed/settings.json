@@ -7,6 +7,7 @@
   "vim_mode": false,
   "terminal": {
     "copy_on_select": true,
+    "option_as_meta": true,
   },
   "icon_theme": "Zed (Default)",
   "agent_servers": {
