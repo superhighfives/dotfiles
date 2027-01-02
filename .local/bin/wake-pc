@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Wake a PC with Wake-on-LAN, then wait until its Remote Desktop port answers.
+#
+#   wake-pc            send the wake packet, then wait up to 3 minutes for RDP
+#   wake-pc --no-wait  send the wake packet only
+#
+# Run it on a machine on the same LAN as the PC. To wake the PC from away,
+# connect to that machine over Tailscale and run it there.
+#
+# The PC's details stay out of this public repo, in ~/.wake-pc.local:
+#   WAKE_PC_MAC=aa:bb:cc:dd:ee:ff      MAC address of the PC's network card
+#   WAKE_PC_BROADCAST=192.168.1.255    broadcast address of the LAN
+#   WAKE_PC_HOST=100.x.y.z             address to check for RDP (optional)
+set -euo pipefail
+
+usage() { sed -n '2,13s/^# \{0,1\}//p' "$0"; }
+
+wait_for_rdp=true
+case "${1:-}" in
+  "")             ;;
+  --no-wait)      wait_for_rdp=false ;;
+  -h|--help|help) usage; exit 0 ;;
+  *)              usage >&2; exit 1 ;;
+esac
+
+config="${HOME}/.wake-pc.local"
+if [[ ! -f "${config}" ]]; then
+  echo "wake-pc: ${config} not found; see wake-pc --help" >&2
+  exit 1
+fi
+# shellcheck source=/dev/null
+source "${config}"
+
+mac="${WAKE_PC_MAC:-}"
+mac="${mac//[:-]/}"
+if [[ ! "${mac}" =~ ^[0-9A-Fa-f]{12}$ ]]; then
+  echo "wake-pc: WAKE_PC_MAC must be a MAC address like aa:bb:cc:dd:ee:ff" >&2
+  exit 1
+fi
+broadcast="${WAKE_PC_BROADCAST:?wake-pc: set WAKE_PC_BROADCAST in ${config}}"
+
+# A magic packet is 6 bytes of 0xFF, then the MAC 16 times, sent as a UDP
+# broadcast. Perl ships with macOS and most Linux systems, so no extra tools.
+perl -MIO::Socket::INET -e '
+  my ($addr, $mac) = @ARGV;
+  my $s = IO::Socket::INET->new(Proto => "udp", Broadcast => 1,
+    PeerAddr => $addr, PeerPort => 9) or die "wake-pc: $!\n";
+  $s->send((chr(255) x 6) . (pack("H*", $mac) x 16)) or die "wake-pc: $!\n";
+' "${broadcast}" "${mac}"
+# The packet left this machine. That does not prove the PC received it.
+echo "Sent wake packet to ${WAKE_PC_MAC} via ${broadcast}"
+
+if [[ "${wait_for_rdp}" == false || -z "${WAKE_PC_HOST:-}" ]]; then
+  exit 0
+fi
+
+echo "Waiting for RDP on ${WAKE_PC_HOST}:3389..."
+deadline=$((SECONDS + 180))
+while ((SECONDS < deadline)); do
+  if perl -MIO::Socket::INET -e '
+    exit(IO::Socket::INET->new(PeerAddr => $ARGV[0], PeerPort => 3389,
+      Proto => "tcp", Timeout => 5) ? 0 : 1)
+  ' "${WAKE_PC_HOST}"; then
+    echo "RDP is up after $((180 - deadline + SECONDS))s"
+    exit 0
+  fi
+  sleep 2
+done
+echo "wake-pc: RDP did not answer within 3 minutes; try again, or check the PC" >&2
+exit 1

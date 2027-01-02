@@ -116,6 +116,7 @@ The install script handles everything in order:
 | `Library/Application Support/hex/settings.json` | Hex voice dictation settings |
 | `.local/bin/backup` | Mount, search, browse, preview, and push rclone backup remotes (see [rclone](#2-rclone-optional)) |
 | `.local/bin/agentpad` | Show each coding agent running in tmux as a styled key on an MX Creative Keypad. Tap a key to focus the agent, hold it to send "continue". Run `agentpad install` once, then `agentpad stop` and `agentpad start` to turn it off and on; OpenLogi leaves the keypad alone (`enabled = false`) |
+| `.local/bin/wake-pc` | Wake a PC on the LAN with Wake-on-LAN, then wait for its Remote Desktop port. Reads the PC's MAC and addresses from `~/.wake-pc.local` (see `wake-pc --help`) |
 | `.local/bin/winsetup` | WSL only: runs `windows/install.ps1` (`winsetup`) or `windows/settings.ps1` (`winsetup capture`, `winsetup restore`) in Windows PowerShell |
 
 ### CLI Tools (via Brewfile)
